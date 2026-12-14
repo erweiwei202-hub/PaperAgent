@@ -1,4 +1,4 @@
-"""Configure a local environment, start PaperAgent, and open its web UI."""
+"""配置本地环境，启动 PaperAgent 并打开网页工作台。"""
 
 import argparse
 import getpass
@@ -15,13 +15,16 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from local_env import load_local_env
+
 ROOT = Path(__file__).resolve().parent
 ENV = ROOT / '.venvs' / 'paperagent'
 PYTHON = ENV / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
 
 
+# 按依赖清单的指纹判断是否需要安装，并在项目虚拟环境中重新启动脚本。
 def prepare_environment():
-    if sys.version_info < (3, 11):  # noqa: UP036 - launcher may run before environment setup
+    if sys.version_info < (3, 11):  # noqa: UP036 - 启动脚本可能在项目环境建立前运行
         raise RuntimeError('请先安装 Python 3.11 或更新版本。')
     if not PYTHON.exists():
         print('正在创建项目 Python 环境……', flush=True)
@@ -75,13 +78,16 @@ def open_page(url):
         print(f'系统未找到默认浏览器，请手动打开 {url}')
 
 
+# 启动前检查端口和已有实例，等待网页服务就绪后打开浏览器。
 def main():
+    os.chdir(ROOT)
+    load_local_env(ROOT / '.env')
     parser = argparse.ArgumentParser(description='一键配置并打开 PaperAgent 网页（DeepSeek）')
     parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--model', default=os.environ.get('PAPERAGENT_MODEL', 'deepseek-flash'))
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error('端口必须在 1～65535 之间')
-    os.chdir(ROOT)
     url = f'http://127.0.0.1:{args.port}'
     if service_ready(url):
         print('PaperAgent 已在运行，直接打开现有服务。')
@@ -94,7 +100,7 @@ def main():
             raise RuntimeError(f'端口 {args.port} 已被占用，请关闭占用程序或使用 --port 8001。') from exc
     prepare_environment()
     configure_key()
-    process = subprocess.Popen([str(PYTHON), '-m', 'web', '--model', 'deepseek-flash', '--port', str(args.port)])
+    process = subprocess.Popen([str(PYTHON), '-m', 'web', '--model', args.model, '--port', str(args.port)])
     try:
         deadline = time.monotonic() + 120
         while not service_ready(url):

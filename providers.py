@@ -1,30 +1,29 @@
-"""
-Multi-provider support for nano claude.
+"""nano claude 的多模型提供方适配。
 
-Supported providers:
-  anthropic  — Claude (claude-opus-4-6, claude-sonnet-4-6, ...)
-  openai     — GPT (gpt-4o, o3-mini, ...)
-  gemini     — Google Gemini (gemini-2.0-flash, gemini-1.5-pro, ...)
-  kimi       — Moonshot AI (moonshot-v1-8k/32k/128k)
-  qwen       — Alibaba DashScope (qwen-max, qwen-plus, ...)
-  zhipu      — Zhipu GLM (glm-4, glm-4-plus, ...)
-  deepseek   — DeepSeek (deepseek-chat, deepseek-reasoner, ...)
-  ollama     — Local Ollama (llama3.3, qwen2.5-coder, ...)
-  lmstudio   — Local LM Studio (any loaded model)
-  custom     — Any OpenAI-compatible endpoint
+支持的提供方：
+  anthropic  — Claude（claude-opus-4-6、claude-sonnet-4-6 等）
+  openai     — GPT（gpt-4o、o3-mini 等）
+  gemini     — Google Gemini（gemini-2.0-flash、gemini-1.5-pro 等）
+  kimi       — Moonshot AI（moonshot-v1-8k/32k/128k）
+  qwen       — 阿里云百炼（qwen-max、qwen-plus 等）
+  zhipu      — 智谱 GLM（glm-4、glm-4-plus 等）
+  deepseek   — DeepSeek（deepseek-chat、deepseek-reasoner 等）
+  ollama     — 本地 Ollama（llama3.3、qwen2.5-coder 等）
+  lmstudio   — 本地 LM Studio（已加载的模型）
+  custom     — 任意兼容 OpenAI 接口的服务
 
-Model string formats:
-  "claude-opus-4-6"          auto-detected → anthropic
-  "gpt-4o"                   auto-detected → openai
-  "ollama/qwen2.5-coder"     explicit provider prefix
-  "custom/my-model"          uses CUSTOM_BASE_URL from config
+模型名格式：
+  "claude-opus-4-6"          自动识别为 anthropic
+  "gpt-4o"                   自动识别为 openai
+  "ollama/qwen2.5-coder"     显式指定提供方前缀
+  "custom/my-model"          使用配置中的 custom_base_url
 """
 from __future__ import annotations
 
 import json
 from collections.abc import Generator
 
-# ── Provider registry ──────────────────────────────────────────────────────
+# ── 模型提供方注册表 ──────────────────────────────────────────────────────
 
 PROVIDERS: dict[str, dict] = {
     "anthropic": {
@@ -115,18 +114,18 @@ PROVIDERS: dict[str, dict] = {
         "base_url":   "http://localhost:1234/v1",
         "api_key":    "lm-studio",
         "context_limit": 128000,
-        "models": [],   # dynamic, depends on loaded model
+        "models": [],   # 取决于已加载的模型，无法预先固定。
     },
     "custom": {
         "type":       "openai",
         "api_key_env": "CUSTOM_API_KEY",
-        "base_url":   None,   # read from config["custom_base_url"]
+        "base_url":   None,   # 从 config["custom_base_url"] 读取。
         "context_limit": 128000,
         "models": [],
     },
 }
 
-# Cost per million tokens (approximate, fallback to 0 for unknown)
+# 每百万 Token 的估算费用，未知模型按 0 计算。
 COSTS = {
     "claude-opus-4-6":          (15.0, 75.0),
     "claude-sonnet-4-6":        (3.0,  15.0),
@@ -150,7 +149,7 @@ COSTS = {
     "glm-4-plus":               (0.7,   0.7),
 }
 
-# Auto-detection: prefix → provider name
+# 根据模型名前缀自动选择提供方。
 _PREFIXES = [
     ("claude-",       "anthropic"),
     ("gpt-",          "openai"),
@@ -159,7 +158,7 @@ _PREFIXES = [
     ("gemini-",       "gemini"),
     ("moonshot-",     "kimi"),
     ("kimi-",         "kimi"),
-    ("qwen",          "qwen"),  # qwen-max, qwen2.5-...
+    ("qwen",          "qwen"),  # 匹配 qwen-max、qwen2.5- 等模型。
     ("qwq-",          "qwen"),
     ("glm-",          "zhipu"),
     ("deepseek-",     "deepseek"),
@@ -171,33 +170,34 @@ _PREFIXES = [
 
 
 def detect_provider(model: str) -> str:
-    """Return provider name for a model string.
-    Supports 'provider/model' explicit format, or auto-detect by prefix."""
+    """根据模型名返回提供方。
+    支持显式 `provider/model` 格式，也可以根据模型名前缀自动识别。
+    """
     if "/" in model:
         return model.split("/", 1)[0] # 1为分割次数
     for prefix, pname in _PREFIXES:
         if model.lower().startswith(prefix):
             return pname
-    return "openai"   # fallback
+    return "openai"   # 未识别时使用默认提供方。
 
 
 def bare_model(model: str) -> str:
-    """Strip 'provider/' prefix if present."""
+    """移除模型名中显式指定的提供方前缀（如有）。"""
     return model.split("/", 1)[1] if "/" in model else model
 
 
 def get_api_key(provider_name: str, config: dict) -> str:
     prov = PROVIDERS.get(provider_name, {})
-    # 1. Check config dict (e.g. config["kimi_api_key"])
+    # 第一步：查配置字典，例如 config["kimi_api_key"]。
     cfg_key = config.get(f"{provider_name}_api_key", "")
     if cfg_key:
         return cfg_key
-    # 2. Check env var
+    # 第二步：查环境变量。
     env_var = prov.get("api_key_env")
     if env_var:
         import os
         return os.environ.get(env_var, "")
-    # 3. Hardcoded (for local providers)
+    # 第三步：本地提供方使用内置默认值。
     return prov.get("api_key", "")
 
 
@@ -206,10 +206,10 @@ def calc_cost(model: str, in_tok: int, out_tok: int) -> float:
     return (in_tok * ic + out_tok * oc) / 1_000_000
 
 
-# ── Tool schema conversion ─────────────────────────────────────────────────
+# ── 工具参数声明转换 ──────────────────────────────────────────────────────
 
 def tools_to_openai(tool_schemas: list) -> list:
-    """Convert Anthropic-style tool schemas to OpenAI function-calling format."""
+    """将 Anthropic 工具声明转换为 OpenAI 函数调用格式。"""
     return [
         {
             "type": "function",
@@ -223,9 +223,9 @@ def tools_to_openai(tool_schemas: list) -> list:
     ]
 
 
-# ── Message format conversion ──────────────────────────────────────────────
+# ── 消息格式转换 ─────────────────────────────────────────────────────────
 #
-# Internal "neutral" message format:
+# 内部统一消息格式：
 #   {"role": "user",      "content": "text"}
 #   {"role": "assistant", "content": "text", "tool_calls": [
 #       {"id": "...", "name": "...", "input": {...}}
@@ -242,7 +242,7 @@ def tools_to_openai(tool_schemas: list) -> list:
 #   ]}
 
 def messages_to_anthropic(messages: list) -> list:
-    """Convert neutral messages → Anthropic API format."""
+    """将内部统一消息转换为 Anthropic API 格式。"""
     '''
     Anthropic 的 API :
     user 消息：内容是字符串，工具结果必须放在 user 消息里作为tool_result 块数组
@@ -275,7 +275,7 @@ def messages_to_anthropic(messages: list) -> list:
             i += 1
 
         elif role == "tool":
-            # Collect consecutive tool results into one user message
+            # 将连续的工具结果归入同一条用户消息。
             tool_blocks = []
             while i < len(messages) and messages[i]["role"] == "tool":
                 t = messages[i]
@@ -292,7 +292,7 @@ def messages_to_anthropic(messages: list) -> list:
 
     return result
 
-# openai 消息格式：
+# OpenAI 消息格式：
 #     {"role": "user", "content": "..." }
 #     {"role": "assistant", "content": "..."| None, "tool_calls": [
 #        {"id": "...", "type": "function", "function": {"name": "...", "arguments": {"arg1":"...", }}},
@@ -301,7 +301,7 @@ def messages_to_anthropic(messages: list) -> list:
 #     {"role": "tool", "tool_call_id": "...", "content": "..."}
 
 def messages_to_openai(messages: list) -> list:
-    """Convert neutral messages → OpenAI API format."""
+    """将内部统一消息转换为 OpenAI API 格式。"""
     result = []
     for m in messages:
         role = m["role"]
@@ -336,7 +336,7 @@ def messages_to_openai(messages: list) -> list:
     return result
 
 
-# ── Streaming adapters ─────────────────────────────────────────────────────
+# ── 流式输出适配器 ────────────────────────────────────────────────────────
 
 class TextChunk:
     def __init__(self, text): self.text = text
@@ -345,10 +345,10 @@ class ThinkingChunk:
     def __init__(self, text): self.text = text
 
 class AssistantTurn:
-    """Completed assistant turn with text + tool_calls."""
+    """保存模型整轮输出的文本和工具调用。"""
     def __init__(self, text, tool_calls, in_tokens, out_tokens, *, usage_reported=True):
         self.text        = text
-        self.tool_calls  = tool_calls   # list of {id, name, input}
+        self.tool_calls  = tool_calls   # 包含 id、name、input 字段的字典列表。
         self.in_tokens   = in_tokens
         self.out_tokens  = out_tokens
         self.usage_reported = usage_reported
@@ -362,7 +362,7 @@ def stream_anthropic(
     tool_schemas: list,
     config: dict,
 ) -> Generator:
-    """Stream from Anthropic API. Yields TextChunk/ThinkingChunk, then AssistantTurn."""
+    """从 Anthropic API 读取流，先产出文本或思考片段，最后产出整轮结果 `AssistantTurn`。"""
     import anthropic as _ant
     client = _ant.Anthropic(api_key=api_key)
 
@@ -421,7 +421,7 @@ def stream_openai_compat(
     tool_schemas: list,
     config: dict,
 ) -> Generator:
-    """Stream from any OpenAI-compatible API. Yields TextChunk, then AssistantTurn."""
+    """从 OpenAI 兼容 API 读取流，先产出文本片段，最后产出整轮结果 `AssistantTurn`。"""
     from openai import OpenAI
     client = OpenAI(api_key=api_key or "dummy", base_url=base_url)
 
@@ -434,7 +434,7 @@ def stream_openai_compat(
     }
     if tool_schemas and not config.get("no_tools"):
         kwargs["tools"] = tools_to_openai(tool_schemas)
-        # "auto" requires vLLM --enable-auto-tool-choice; omit if server doesn't support it
+        # 只有 vLLM 启用了 --enable-auto-tool-choice 时才支持 auto，其他情况省略该参数。
         if not config.get("disable_tool_choice"):
             kwargs["tool_choice"] = "auto"
     if config.get("max_tokens"):
@@ -514,10 +514,8 @@ def stream(
     tool_schemas: list,
     config: dict,
 ) -> Generator:
-    """
-    Unified streaming entry point.
-    Auto-detects provider from model string.
-    Yields: TextChunk | ThinkingChunk | AssistantTurn
+    """流式模型调用的统一入口。
+    根据模型名判断提供方，依次转发 `TextChunk`、`ThinkingChunk` 或 `AssistantTurn`。
     """
     provider_name = detect_provider(model) # 判断供应商
     model_name    = bare_model(model) # 去掉前缀
@@ -538,7 +536,9 @@ def stream(
                     "Set CUSTOM_BASE_URL env var or run: /config custom_base_url=http://..."
                 )
         else:
-            base_url = prov.get("base_url", "https://api.openai.com/v1")
+            base_url = (config.get(f"{provider_name}_base_url")
+                        or _os.environ.get(f"{provider_name.upper()}_BASE_URL")
+                        or prov.get("base_url", "https://api.openai.com/v1"))
         yield from stream_openai_compat(
             api_key, base_url, model_name, system, messages, tool_schemas, config
         )

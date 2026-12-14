@@ -1,7 +1,14 @@
-"""Load local experiment secrets without printing or persisting them."""
+"""加载本地实验密钥，避免输出或再次保存密钥。"""
 
 import os
 from pathlib import Path
+
+ALLOWED_NAMES = {
+    "DEEPSEEK_API_KEY",
+    "DEEPSEEK_BASE_URL",
+    "NANOCC_MODEL_CACHE_DIR",
+    "PAPERAGENT_MODEL",
+}
 
 
 def load_local_env(path: Path = Path(".env")) -> None:
@@ -13,5 +20,5 @@ def load_local_env(path: Path = Path(".env")) -> None:
             continue
         name, value = line.removeprefix("export ").split("=", 1)
         name = name.strip()
-        if name in {"DEEPSEEK_API_KEY", "NANOCC_MODEL_CACHE_DIR"}:
+        if name in ALLOWED_NAMES:
             os.environ.setdefault(name, value.strip().strip("\"'"))
