@@ -1,4 +1,4 @@
-"""Lossless rule passes and explicit handoff when the token target cannot be met."""
+"""测试无损规则压缩，以及无法满足 Token 预算时的显式交接。"""
 
 import json
 from copy import deepcopy

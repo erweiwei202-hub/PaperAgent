@@ -1,4 +1,4 @@
-"""Run with python -m web --model deepseek-flash."""
+"""运行 `python -m web --model deepseek-flash` 启动网页工作台。"""
 
 import argparse
 import os

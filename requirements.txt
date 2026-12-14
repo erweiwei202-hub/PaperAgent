@@ -1,16 +1,16 @@
-# Agent harness and model providers
+# 代理运行框架和模型提供方
 anthropic>=0.40.0
 openai>=1.30.0
 httpx>=0.27.0
 rich>=13.0.0
 
-# Local web workspace
+# 本地网页工作台
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
 python-multipart>=0.0.18,<1
 markdown-it-py>=3.0,<5
 
-# Paper extraction and hybrid retrieval
+# 论文文本提取和混合检索
 pymupdf>=1.24.0
 faiss-cpu>=1.8.0
 sentence-transformers>=3.0.0

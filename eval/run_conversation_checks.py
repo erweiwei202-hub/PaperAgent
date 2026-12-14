@@ -1,8 +1,7 @@
-"""Exercise real retrieval and the model on synthetic evidence-follow-up cases.
+"""使用真实检索和模型测试合成的证据追问场景。
 
-No saved conversations or existing corpus documents are read. The temporary
-index contains only the two fictional papers below. Failures retain traces for
-diagnosis; exit status is nonzero when any scenario fails its checks.
+临时索引仅包含下方两篇虚构论文，不读取已保存的会话或现有语料。
+失败时留存诊断记录，任一场景失败都会以非零状态退出。
 """
 
 import argparse
@@ -58,7 +57,7 @@ def synthetic_cases():
 
 
 def check_result(case, result):
-    """Check routing and evidence identity, rather than asserting a fixed answer string."""
+    """检查路由和证据标识，允许回答措辞随模型变化。"""
     errors = []
     if result.action not in case["actions"]:
         errors.append(f"unexpected action: {result.action}")
@@ -114,7 +113,7 @@ def main(argv=None):
                 result = pipeline.run(case["question"], AgentState(messages=case["history"].copy(), memory_mode="on"))
                 errors = check_result(case, result)
                 record = {"case": case["id"], "errors": errors, "result": result.to_dict()}
-            except Exception as exc:  # noqa: BLE001 - record each failed case and exit nonzero
+            except Exception as exc:  # noqa: BLE001 - 记录各场景的失败并以非零状态退出
                 errors = [f"{type(exc).__name__}: {exc}"]
                 record = {"case": case["id"], "errors": errors}
             (args.output_dir / f"{case['id']}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")

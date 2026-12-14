@@ -1,7 +1,6 @@
-"""Tool plugin registry for nano-claude-code.
+"""nano-claude-code 的工具插件注册表。
 
-Provides a central registry for tool definitions, lookup, schema export,
-and dispatch with output truncation.
+统一管理工具定义、查找、声明导出和调用，并处理输出截断。
 """
 from __future__ import annotations
 
@@ -12,14 +11,14 @@ from tool_validation import ToolInputError, validate_tool_input
 
 @dataclass
 class ToolDef:
-    """Definition of a single tool plugin.
+    """单个工具插件的定义。
 
-    Attributes:
-        name: unique tool identifier
-        schema: JSON-schema dict sent to the API (name, description, input_schema)
-        func: callable(params: dict, config: dict) -> str
-        read_only: True if the tool never mutates state
-        concurrent_safe: True if safe to run in parallel with other tools
+    字段：
+        name：工具的唯一标识符。
+        schema：发送给 API 的 JSON Schema，含 name、description 和 input_schema。
+        func：接收工具参数和运行配置，返回文本的可调用对象。
+        read_only：工具是否始终不修改状态。
+        concurrent_safe：工具是否可与其他工具并行执行。
     """
     name: str
     schema: Dict[str, Any]
@@ -28,39 +27,34 @@ class ToolDef:
     concurrent_safe: bool = False
 
 
-# --------------- internal state ---------------
+# --------------- 内部状态 ---------------
 
 _registry: Dict[str, ToolDef] = {}
 
 
-# --------------- public API ---------------
+# --------------- 公共接口 ---------------
 
 def register_tool(tool_def: ToolDef) -> None:
-    """Register a tool, overwriting any existing tool with the same name."""
+    """注册工具，并覆盖已有的同名条目。"""
     _registry[tool_def.name] = tool_def
 
 
 def get_tool(name: str) -> Optional[ToolDef]:
-    """Look up a tool by name. Returns None if not found."""
+    """按名称查找工具，未注册时返回 `None`。"""
     return _registry.get(name)
 
 
 def get_all_tools() -> List[ToolDef]:
-    """Return all registered tools (insertion order)."""
+    """按注册顺序返回全部工具。"""
     return list(_registry.values())
 
 
 def get_tool_schemas(names: Optional[List[str]] = None) -> List[Dict[str, Any]]:
-    """Return the schemas of registered tools (for API tool parameter).
+    """返回供模型 API 使用的已注册工具声明。
 
-    Args:
-        names: 只返回这些名字对应的schema，且按names给定的顺序输出；
-               不传（默认None）时保持原行为——返回全部已注册工具的schema。
-               这个参数是Phase 3加的：研究agent场景下，对话里只想让LLM看到
-               search_papers/retrieve_chunk这类领域工具的schema，而不是连
-               Read/Write/Bash这些编程工具的schema也一起发给模型——但这些
-               编程工具本身仍然保留在registry里（供离线脚本/开发调试用），
-               不是被删除，只是"这次不放进发给模型的schema列表"。
+    `names` 指定返回哪些工具及其顺序，默认 `None` 时返回全部。
+    研究模式用此参数将提供给模型的工具限定为 `search_papers`、
+    `retrieve_chunk` 等研究工具，编程工具仍可通过注册表调用。
     """
     if names is None:
         return [t.schema for t in _registry.values()]
@@ -76,16 +70,10 @@ def execute_tool(
     config: Dict[str, Any],
     max_output: int = 32000,
 ) -> str:
-    """Dispatch a tool call by name.
+    """按工具名称分派执行。
 
-    Args:
-        name: tool name
-        params: tool input parameters dict
-        config: runtime configuration dict
-        max_output: maximum allowed output length in characters
-
-    Returns:
-        Tool result string, possibly truncated.
+    `params` 是工具输入，`config` 是运行配置。
+    返回工具结果文本，超过 `max_output` 字符时会截断。
     """
     tool = get_tool(name)
     if tool is None:
@@ -113,5 +101,5 @@ def execute_tool(
 
 
 def clear_registry() -> None:
-    """Remove all registered tools. Intended for testing."""
+    """移除所有已注册工具，供测试使用。"""
     _registry.clear()

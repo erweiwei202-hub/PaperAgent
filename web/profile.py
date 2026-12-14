@@ -1,4 +1,4 @@
-"""Personal profile editor and source-anchored reading suggestions."""
+"""个人档案编辑器，以及可定位到原文的阅读关联提示。"""
 import asyncio
 import hashlib
 import json
@@ -55,7 +55,7 @@ def relate_passage(client, question, excerpt, page, start):
     if (result.get("related") is not True or not isinstance(quote, str) or not quote.strip()
             or len(quote) > 600 or not isinstance(explanation, str) or not explanation.strip()):
         raise ValueError("invalid reading suggestion")
-    # A model may flatten PDF line breaks. Resolve them back to exact original offsets.
+    # 模型可能合并 PDF 换行，定位时需映射回原文中的精确偏移量。
     match = re.search(r"\s+".join(re.escape(word) for word in quote.split()), excerpt)
     if not match:
         raise ValueError("quoted passage is absent from the original")

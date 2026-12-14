@@ -1,4 +1,4 @@
-# Python environments and caches
+# Python 环境和缓存
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -10,12 +10,12 @@ __pycache__/
 .paperagent/
 .DS_Store
 
-# Local credentials
+# 本地凭据
 .env
 .env.*
 !.env.example
 
-# Regenerable papers, indexes, and experiment outputs
+# 可重新生成的论文、索引和实验输出
 corpus/papers/
 corpus/chunks.jsonl
 corpus/faiss.index
@@ -26,7 +26,7 @@ eval/results/
 eval/review/*/
 artifacts/
 
-# Local evaluation reports
+# 本地评测报告
 /docs/results.json
 /docs/sparse-query-results.json
 /docs/component-evaluation.json

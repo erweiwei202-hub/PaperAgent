@@ -1,18 +1,18 @@
-"""Context window management: two-layer compression for long conversations."""
+"""用两层压缩管理长对话的上下文窗口。"""
 from __future__ import annotations
 
 import providers
 
 
-# ── Token estimation ──────────────────────────────────────────────────────
+# ── 估算 Token 数 ────────────────────────────────────────────────────────
 
 def estimate_tokens(messages: list) -> int:
-    """Estimate token count by summing content lengths / 3.5.
+    """将消息内容的字符数除以 3.5，估算 Token 数。
 
-    Args:
-        messages: list of message dicts with "content" field (str or list of dicts)
-    Returns:
-        approximate token count, int
+    参数：
+        messages：消息字典列表，`content` 可以是字符串或字典列表。
+    返回：
+        估算的 Token 数（整数）。
     """
     total_chars = 0
     for m in messages:
@@ -22,11 +22,11 @@ def estimate_tokens(messages: list) -> int:
         elif isinstance(content, list):
             for block in content:
                 if isinstance(block, dict):
-                    # Sum all string values in the block
+                    # 累计内容块中所有字符串值的字符数。
                     for v in block.values(): # 字典遍历
                         if isinstance(v, str):
                             total_chars += len(v)
-        # Also count tool_calls if present
+        # 存在工具调用时，也累计其中的字符串值。
         for tc in m.get("tool_calls", []):
             if isinstance(tc, dict):
                 for v in tc.values():
@@ -36,12 +36,12 @@ def estimate_tokens(messages: list) -> int:
 
 
 def get_context_limit(model: str) -> int:
-    """Look up context window size for a model.
+    """查询指定模型的上下文窗口上限。
 
-    Args:
-        model: model string (e.g. "claude-opus-4-6", "ollama/llama3.3")
-    Returns:
-        context limit in tokens
+    参数：
+        model：模型名称，例如 `claude-opus-4-6` 或 `ollama/llama3.3`。
+    返回：
+        以 Token 计的上下文上限。
     """
     provider_name = providers.detect_provider(model)
     prov = providers.PROVIDERS.get(provider_name, {})
@@ -49,25 +49,18 @@ def get_context_limit(model: str) -> int:
 
 # 两层压缩，第一层纯字符串处理，裁剪旧的工具结果，只保留头尾；第二层使用LLM压缩
 
-# ── Layer 1: Snip old tool results ────────────────────────────────────────
+# ── 第一层：截短较早的工具结果 ────────────────────────────────────────────
 
 def snip_old_tool_results(
     messages: list,
     max_chars: int = 2000,
     preserve_last_n_turns: int = 6, # 保留最近6条消息不动
 ) -> list:
-    """Truncate tool-role messages older than preserve_last_n_turns from end.
+    """截短较早且超过字符阈值的工具消息。
 
-    For old tool messages whose content exceeds max_chars, keep the first half
-    and last quarter, inserting '[... N chars snipped ...]' in between.
-    Mutates in place and returns the same list.
-
-    Args:
-        messages: list of message dicts (mutated in place)
-        max_chars: maximum character length before truncation
-        preserve_last_n_turns: number of messages from end to preserve
-    Returns:
-        the same messages list (mutated)
+    由 `preserve_last_n_turns` 指定末尾保留的消息数。较早的超长工具消息
+    保留开头一半和末尾四分之一，中间插入提示，注明省略的字符数。
+    直接修改并返回原消息列表。
     """
     cutoff = len(messages) - preserve_last_n_turns
     for i in range(cutoff):
@@ -85,20 +78,14 @@ def snip_old_tool_results(
     return messages
 
 
-# ── Layer 2: Auto-compact ─────────────────────────────────────────────────
+# ── 第二层：用模型自动摘要 ────────────────────────────────────────────────
 
 def find_split_point(messages: list, keep_ratio: float = 0.3) -> int:
     # 找切分点
-    """Find index that splits messages so ~keep_ratio of tokens are in the recent portion.
+    """找出分割点，让近期消息约占全部消息 Token 的 `keep_ratio`。
 
-    Walks backwards from end, accumulating token estimates, and returns the
-    index where the recent portion reaches ~keep_ratio of total tokens.
-
-    Args:
-        messages: list of message dicts
-        keep_ratio: fraction of tokens to keep in the recent portion
-    Returns:
-        split index (messages[:idx] = old, messages[idx:] = recent)
+    从末尾向前累计 Token 估算值，达到目标比例后返回索引。
+    `messages[:idx]` 是较早的消息，`messages[idx:]` 是近期消息。
     """
     total = estimate_tokens(messages)
     target = int(total * keep_ratio)
@@ -111,16 +98,10 @@ def find_split_point(messages: list, keep_ratio: float = 0.3) -> int:
 
 
 def compact_messages(messages: list, config: dict) -> list:
-    """Compress old messages into a summary via LLM call.
+    """调用模型将较早的消息压缩成摘要。
 
-    Splits at find_split_point, summarizes old portion, returns
-    [summary_msg, ack_msg, *recent_messages].
-
-    Args:
-        messages: full message list
-        config: agent config dict (must contain "model")
-    Returns:
-        new compacted message list
+    通过 `find_split_point` 划分消息。返回摘要消息、确认消息和保留的近期消息。
+    `config` 必须包含 `model`。
     """
     split = find_split_point(messages)
     if split <= 0:
@@ -129,7 +110,7 @@ def compact_messages(messages: list, config: dict) -> list:
     old = messages[:split]
     recent = messages[split:]
 
-    # Build summary request
+    # 构造发送给摘要模型的请求。
     # 把旧内容拼成old_text
     old_text = ""
     for m in old:
@@ -146,7 +127,7 @@ def compact_messages(messages: list, config: dict) -> list:
         "needed to continue the conversation:\n\n" + old_text
     )
 
-    # Call LLM for summary
+    # 调用模型生成摘要。
     summary_text = ""
     for event in providers.stream(
         model=config["model"],
@@ -169,18 +150,13 @@ def compact_messages(messages: list, config: dict) -> list:
     return [summary_msg, ack_msg, *recent]
 
 
-# ── Main entry ────────────────────────────────────────────────────────────
+# ── 上下文压缩入口 ────────────────────────────────────────────────────────
 
 def maybe_compact(state, config: dict) -> bool:
-    """Check if context window is getting full and compress if needed.
+    """检查上下文窗口，在达到阈值时压缩消息。
 
-    Runs snip_old_tool_results first, then auto-compact if still over threshold.
-
-    Args:
-        state: AgentState with .messages list
-        config: agent config dict (must contain "model")
-    Returns:
-        True if compaction was performed
+    先截短旧工具结果，仍超阈值时再用模型摘要。`config` 必须包含 `model`。
+    返回是否执行了压缩。
     """
     model = config.get("model", "")
     limit = get_context_limit(model)
@@ -189,12 +165,12 @@ def maybe_compact(state, config: dict) -> bool:
     if estimate_tokens(state.messages) <= threshold:
         return False
 
-    # Layer 1: snip old tool results
+    # 第一层：先截短较早的工具结果。
     snip_old_tool_results(state.messages)
 
     if estimate_tokens(state.messages) <= threshold:
         return True
 
-    # Layer 2: auto-compact
+    # 第二层：剩余内容仍超阈值时生成摘要。
     state.messages = compact_messages(state.messages, config)
     return True

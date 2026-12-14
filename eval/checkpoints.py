@@ -1,4 +1,4 @@
-"""Content-addressed experiment identity and safe checkpoint reuse."""
+"""通过内容指纹标识实验，并安全复用检查点。"""
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +16,7 @@ def fingerprint(value) -> str:
 
 
 def experiment_identity(config: RetrievalConfig, model: dict, *, root: Path = PROJECT_ROOT) -> str:
-    """Include source, data, dependency pins and actual index bytes, not just labels."""
+    """将源码、数据、依赖版本和索引实际字节都计入指纹。"""
     paths = set(root.glob('*.py'))
     for directory in ('pipeline', 'retrieval', 'corpus', 'eval'):
         paths.update((root / directory).glob('*.py'))
@@ -37,7 +37,7 @@ def experiment_identity(config: RetrievalConfig, model: dict, *, root: Path = PR
 
 
 def prepare_run(output: Path, identity: str) -> None:
-    """Refuse mixed or legacy runs before any paid calls or result overwrites."""
+    """在发起付费调用或覆写结果前，拒绝混合了不同配置或缺少身份信息的旧运行。"""
     path = output / 'experiment_identity.json'
     if path.exists():
         if json.loads(path.read_text()).get('identity') == identity:

@@ -1,4 +1,4 @@
-"""Paper-scoped notes anchored to Unicode character offsets in the original pages."""
+"""按论文保存笔记，以原文页中的 Unicode 字符偏移量作为锚点。"""
 import json
 from uuid import uuid4
 
@@ -32,6 +32,7 @@ def notes_router(library, store):
                               (paper_id,))
             return [{**dict(row), "anchors": json.loads(row["anchors"])} for row in rows]
 
+    # 保存笔记前对照原文核验选区，确保重新打开时仍可准确定位。
     @router.post("", status_code=201)
     def add_note(paper_id: str, note: NewNote):
         pages = {p["page"]: p["text"] for p in library.reader_pages(paper_id)}

@@ -1,4 +1,4 @@
-"""Independently testable stages for evidence-grounded research-paper QA."""
+"""论文问答流程中可独立测试的各阶段，以原文作为回答依据。"""
 
 from __future__ import annotations
 
@@ -33,17 +33,17 @@ INJECTION_SIGNALS = (
 
 
 class CompletionClient(Protocol):
-    """Minimal completion interface implemented by Provider adapters and mocks."""
+    """模型提供方适配器和测试替身共同实现的最小补全接口。"""
 
     def complete(self, stage: str, prompt: str) -> str: ...
 
 
 class StageParseError(ValueError):
-    """Raised when structured model output remains invalid after one repair."""
+    """模型结构化输出经一次修复后仍无效时抛出。"""
 
 
 class StageCompletionError(RuntimeError):
-    """Raised when the underlying Provider fails before producing stage output."""
+    """底层模型提供方在返回阶段结果前失败时抛出。"""
 
     def __init__(self, stage: str, attempt: int, cause: Exception):
         super().__init__(
@@ -54,7 +54,7 @@ class StageCompletionError(RuntimeError):
 
 
 def parse_json_object(text: str) -> dict[str, Any]:
-    """Parse a JSON object from plain, fenced, or lightly wrapped model output."""
+    """从普通文本、代码围栏或带有少量外围文字的模型输出中解析 JSON 对象。"""
     if not isinstance(text, str):
         raise StageParseError("model output must be a string")
     candidate = text.strip()
@@ -84,7 +84,7 @@ def structured_completion(
     prompt: str,
     validator: Callable[[dict[str, Any]], dict[str, Any]],
 ) -> tuple[dict[str, Any], list[str]]:
-    """Complete and validate once, allowing exactly one repair request."""
+    """执行模型补全并校验结果，只允许一次修复请求。"""
     attempts: list[str] = []
     request = prompt
     last_error = "unknown validation error"
@@ -157,7 +157,7 @@ def _nlu_schema(value: dict[str, Any]) -> dict[str, Any]:
     discovery = request_type == "paper_discovery"
     if discovery and intent not in RETRIEVAL_INTENTS:
         raise ValueError("paper_discovery requires new_search or follow_up intent")
-    # Catalogue selection determines its own route; it does not use BM25 translation.
+    # 论文目录筛选有独立的路由，无需为 BM25 翻译查询。
     needs_retrieval = True if discovery else value.get("needs_retrieval")
     if not isinstance(needs_retrieval, bool):
         raise TypeError("needs_retrieval must be boolean")
@@ -191,7 +191,7 @@ def _nlu_schema(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def guardrail_intent(guard: Mapping[str, Any]) -> str | None:
-    """Own terminal intent routing before NLU; introductions have one entry point."""
+    """在意图识别前处理可直接结束的请求，介绍类请求由这里统一路由。"""
     if guard.get("assistant_request") == "introduce":
         return "meta"
     return {"clarify": "clarification", "refuse": "out_of_scope"}.get(guard["action"])
@@ -269,7 +269,7 @@ def _validate_nlu_traceability(
 
 @dataclass
 class GuardrailsStage:
-    """Apply deterministic safety rules, then optional semantic scope routing."""
+    """先执行确定性的范围检查，再按需用模型判断请求范围。"""
 
     client: CompletionClient | None
     max_input_chars: int = 8000
@@ -359,7 +359,7 @@ class GuardrailsStage:
 
 @dataclass
 class NLUStage:
-    """Classify intent and produce a traceable standalone retrieval query."""
+    """识别提问意图，并生成能追溯到对话内容的独立检索查询。"""
 
     client: CompletionClient | None
     max_history_messages: int = 6
@@ -523,7 +523,7 @@ class NLUStage:
 
 
 class StageExecutionError(RuntimeError):
-    """Expose retrieval-stage failures without leaking them as empty evidence."""
+    """向调用方报告检索失败，便于区分故障与没有命中。"""
 
     def __init__(self, stage: str, cause: Exception):
         super().__init__(f"{stage} execution failed: {type(cause).__name__}: {cause}")
@@ -605,7 +605,7 @@ def _reflect_refusal(
 
 @dataclass
 class RetrieveStage:
-    """Delegate deterministic candidate retrieval to the Phase 2 searcher."""
+    """调用检索模块，按固定规则召回候选段落。"""
 
     searcher: Any
 
@@ -633,7 +633,7 @@ class RetrieveStage:
 
 @dataclass
 class RerankStage:
-    """Delegate candidate ordering to the Phase 2 Cross-Encoder service."""
+    """调用交叉编码器对检索候选段落重新排序。"""
 
     searcher: Any
 
@@ -669,7 +669,7 @@ class RerankStage:
 
 @dataclass
 class ReflectStage:
-    """Make a validated evidence decision under an explicit retrieval budget."""
+    """在明确的检索次数预算内评估证据并校验模型决策。"""
 
     client: CompletionClient | None
 
@@ -799,7 +799,7 @@ class ReflectStage:
 
 @dataclass
 class RetrievalAttempt:
-    """One query-to-candidate-to-evidence lineage record."""
+    """记录从查询到候选段落再到选定证据的一次检索过程。"""
 
     attempt: int
     query: str
@@ -835,7 +835,7 @@ class RetrievalAttempt:
 
 @dataclass
 class EvidenceRefinementResult:
-    """Final evidence plus all bounded retrieval attempts that produced it."""
+    """最终证据与产生它的全部有限次检索记录。"""
 
     initial_query: str
     final_query: str
@@ -885,7 +885,7 @@ def _record_refinement_trace(
 
 @dataclass
 class EvidenceRefiner:
-    """Run bounded evidence refinement and optionally write StageTrace lineage."""
+    """在预算内补充和筛选证据，可将各次检索记录写入 `StageTrace`。"""
 
     retrieve: RetrieveStage
     rerank: RerankStage
@@ -1126,7 +1126,7 @@ def validate_citations(
     *,
     require_citation: bool = True,
 ) -> dict[str, Any]:
-    """Validate stable ``[paper_id/chunk_id]`` tokens against retrieved evidence."""
+    """对照本轮检索证据校验固定的 `[paper_id/chunk_id]` 引用标记。"""
     evidence_pairs: set[tuple[str, str]] = set()
     evidence_errors: list[str] = []
     if not isinstance(evidence, Sequence) or isinstance(evidence, (str, bytes)):
@@ -1163,7 +1163,7 @@ def validate_citations(
         errors.append("answer has no evidence citation")
     if invalid:
         errors.append(f"unknown citations: {invalid}")
-    # One source can support several paragraphs; keep repetitions as diagnostics only.
+    # 同一来源可支持多个段落，重复引用只用于诊断。
     unique_matches = list(dict.fromkeys(matches))
     return {
         "valid": not errors,
@@ -1271,7 +1271,7 @@ def _generation_evidence(
 
 
 def _audit_units(answer: str) -> list[dict[str, Any]]:
-    """Keep a Markdown heading with its explanation and citations, without dropping text."""
+    """将 Markdown 标题和对应解释、引用放在同一审核单元，保留原文。"""
     spans = [match.span() for match in re.finditer(r"[^\n]+", answer) if match[0].strip()]
     groups: list[str] = []
     index = 0
@@ -1291,7 +1291,7 @@ def _audit_units(answer: str) -> list[dict[str, Any]]:
 
 @dataclass
 class GenerateStage:
-    """Generate only from final evidence and enforce citation integrity."""
+    """根据最终证据生成回答，并校验引用的有效性。"""
 
     client: CompletionClient | None
     max_evidence_chars: int = 2400
@@ -1309,7 +1309,7 @@ class GenerateStage:
         *, source: str, attempts: int,
         user_message: str,
     ) -> dict[str, Any]:
-        """Audit the generated claims after ID validation; fail closed on uncertainty."""
+        """先校验引用标识，再审核回答中的主张，审核结果不确定时停止采用该回答。"""
         assert self.client is not None
         units = _audit_units(answer)
         by_id = {unit["id"]: unit for unit in units}
@@ -1358,8 +1358,8 @@ class GenerateStage:
             '"claims":[{"id":integer,"kind":"paper"|"background"|"limitation"|"non_factual",'
             '"supported":boolean,"reason":string}]}. Every supplied ID must occur exactly once.\n'
             "Omit reason for supported=true; explain only negative judgments.\n"
-            # History identifies the target in NLU/Generate, but must not silently expand
-            # the assertions being judged here. Audit the current draft, not past drafts.
+            # 历史帮助意图识别和生成阶段确定提问对象。这里的审核范围
+            # 限于本轮草稿中的主张。
             f"Question: {prompt_json(user_message)}\n"
             f"Answer units: {prompt_json(units)}\n"
             f"Evidence: {prompt_json(labelled)}"
@@ -1657,7 +1657,7 @@ class GenerateStage:
 
 @dataclass
 class MemoryStage:
-    """Update memory, then optionally compress older history with the same provider."""
+    """更新记忆，并按需用同一模型提供方压缩旧历史。"""
 
     client: CompletionClient | None = None
 

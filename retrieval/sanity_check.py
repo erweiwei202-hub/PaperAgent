@@ -1,4 +1,4 @@
-"""Repeatable dense/hybrid/rerank comparison without an LLM."""
+"""无需调用大语言模型即可重复比较向量检索、混合检索和重排序。"""
 from __future__ import annotations
 
 import argparse

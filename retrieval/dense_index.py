@@ -1,4 +1,4 @@
-"""Configurable BGE-M3 embedding and FAISS search."""
+"""可配置的 BGE-M3 向量编码与 FAISS 检索。"""
 from __future__ import annotations
 
 import json

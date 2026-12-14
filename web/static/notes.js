@@ -1,8 +1,9 @@
-// Offsets refer to Unicode code points on a page of the original document.
+// 偏移量按原文单页内的 Unicode 码点计数。
 const $ = id => document.getElementById(id);
 const length = text => Array.from(text).length;
 export const endOf = anchor => anchor.start + length(anchor.quote);
 
+// 把浏览器选区拆成逐页锚点，并将 DOM 的 UTF-16 偏移转换为 Unicode 码点偏移。
 export function selectionAnchors(range, pages, offsets) {
   const boundary = (node, offset) => {
     if (!offsets.has(node)) return null;

@@ -1,4 +1,4 @@
-"""Memory v2 provenance, lifecycle, migration and consumer regressions."""
+"""测试第二版记忆格式的来源、生命周期、迁移和调用方兼容性。"""
 
 from copy import deepcopy
 
@@ -43,7 +43,7 @@ def test_audited_answer_is_stored_whole_with_sources_and_stable_identity():
     assert second["facts"][0]["id"] == fact["id"]
     assert second["facts"][0]["created_turn"] == 8
     assert second["facts"][0]["last_used_turn"] == 11
-    assert first["facts"][0]["last_used_turn"] == 8  # Trace snapshot is detached.
+    assert first["facts"][0]["last_used_turn"] == 8  # 追踪快照与原对象独立。
     assert second["summary"] == []
     assert set(memory.context()) == {"active", "facts", "summary"}
 
@@ -95,7 +95,7 @@ def test_legacy_session_migrates_without_claiming_excerpts_are_verified():
     assert saved["summary"] == []
     assert ResearchMemory.from_dict(saved, "on").to_dict() == saved
     assert old == snapshot
-    assert "verified_facts" not in saved  # No duplicate authoritative wire format.
+    assert "verified_facts" not in saved  # 只保留一份权威的序列化表示。
 
 
 def test_new_task_resets_focus_but_retains_history_and_follow_up_keeps_focus():

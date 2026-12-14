@@ -1,4 +1,4 @@
-"""Guardrails and NLU routing regression tests."""
+"""回归测试范围检查和意图路由。"""
 from __future__ import annotations
 
 import json

@@ -1,7 +1,8 @@
-"""Deterministic Reciprocal Rank Fusion."""
+"""确定性的倒数排名融合（RRF）。"""
 from __future__ import annotations
 
 
+# 各路排名按倒数累加，同分时按首次出现的位置排序。
 def reciprocal_rank_fusion(rankings: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
     if not isinstance(k, int) or isinstance(k, bool) or k <= 0:
         raise ValueError("RRF k must be a positive integer")

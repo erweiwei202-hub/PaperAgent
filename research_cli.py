@@ -1,4 +1,4 @@
-"""Research-specific slash commands independent from terminal rendering."""
+"""实现研究模式专用的斜杠命令，独立于终端渲染。"""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _trace_dict(value: Any) -> dict[str, Any] | None:
 
 
 def trace_payload(state: Any, selector: str = "") -> dict[str, Any]:
-    """Return the latest or selected complete turn trace."""
+    """返回最近一轮或指定轮次的完整追踪记录。"""
     traces = list(getattr(state, "turn_traces", []) or [])
     if not traces:
         return {"error": "no turn traces are available"}
@@ -89,7 +89,7 @@ def _empty_corpus_payload(config: Mapping[str, Any] | None, error: str) -> dict[
 
 
 def corpus_payload(config: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Summarize corpus counts, index health, and retrieval model configuration."""
+    """汇总语料数量、索引状态和检索模型配置。"""
     try:
         retrieval = RetrievalConfig.from_mapping(config)
         health = index_status(retrieval)
@@ -135,7 +135,7 @@ def corpus_payload(config: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 def memory_payload(state: Any) -> dict[str, Any]:
-    """Return structured memory together with compression diagnostics."""
+    """返回结构化记忆和压缩诊断。"""
     mode = getattr(state, "memory_mode", "compressed")
     raw = getattr(state, "research_memory", {})
     try:

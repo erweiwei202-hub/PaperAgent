@@ -1,4 +1,4 @@
-"""Counterfactual papers: the same cited claim needs different tools depending on the text."""
+"""用对照论文验证相同的引用主张会因原文不同而使用不同的工具。"""
 import json
 import re
 from dataclasses import asdict
@@ -34,7 +34,7 @@ CASES = {
 
 
 class FixtureSearcher(HybridSearcher):
-    """Rank the tiny synthetic passages locally, independently of model downloads."""
+    """在本地对少量合成段落排序，无需下载模型。"""
     def search(self, query, top_k, *, sparse_query, filters, mode):
         words = set(re.findall(r"[a-z]+", (sparse_query or query).lower()))
         rows = [r for r in self.chunks.values() if self._allowed(r, filters)]
@@ -47,7 +47,7 @@ def fixture_workspace(root, variant):
     rows = [{"paper_id": "mica", "title": TITLE, "chunk_id": f"mica-{i}", "chunk_index": i,
              "text": paragraph, "section": "Method" if i == 0 else "Calibration", "source": "local:mica"}
             for i, paragraph in enumerate(CASES[variant])]
-    # A genuine supporting sentence in a different paper must never leak into the answer.
+    # 另一篇论文中确有支持性原句，本轮答案仍只能使用所在论文的证据。
     other = {**rows[0], "paper_id": "foil", "title": "Foil", "chunk_id": "foil-0", "text": SECOND}
     config.chunks_path.write_text("\n".join(map(json.dumps, [*rows, other])))
     library = Library(Store(root), root, config)

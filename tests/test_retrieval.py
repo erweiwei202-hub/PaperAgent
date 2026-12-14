@@ -102,7 +102,7 @@ def test_default_hybrid_retains_both_channels_until_reranking(monkeypatch, tmp_p
         assert query == 'English query' and top_k == 40
         assert all(text.startswith('Title: Example\nSection: ') for _, text in candidates)
         assert {cid for cid, _ in candidates} == set(dense_ids + sparse_ids)
-        # Evidence ranked last by one channel can still be best for the reranker.
+        # 在一路检索中排末位的证据，仍可能被重排序选为最佳结果。
         return [('d19', 10), ('s19', 9)]
 
     monkeypatch.setattr(hybrid_module, 'rerank', rerank)

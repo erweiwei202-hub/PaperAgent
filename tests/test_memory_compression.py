@@ -1,4 +1,4 @@
-"""Semantic memory replacement must be smaller, fully sourced and audited before commit."""
+"""测试语义压缩只有在结果更小、来源完整且通过审核后才能提交。"""
 
 import json
 from copy import deepcopy

@@ -1,4 +1,4 @@
-"""CLI for strict evaluation-set validation."""
+"""严格校验评测集的命令行入口。"""
 from __future__ import annotations
 
 import argparse

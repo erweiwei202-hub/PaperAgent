@@ -1,4 +1,4 @@
-"""Seven-stage research-paper QA orchestration with bounded degradation."""
+"""编排七阶段论文问答流程，按阶段处理失败和降级。"""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def _reflect_route(intent: str, reason: str) -> dict[str, Any]:
 
 @dataclass
 class PipelineResult:
-    """User-visible result plus the evidence and trace that produced it."""
+    """保存用户可见结果，以及生成结果所用的证据和追踪记录。"""
 
     answer: str
     citations: list[str]
@@ -104,7 +104,7 @@ class PipelineResult:
 
 
 class ResearchPipeline:
-    """Run one research turn and commit a coherent update to ``AgentState``."""
+    """执行一轮论文研究问答，并同步更新 `AgentState` 中的相关状态。"""
 
     def __init__(
         self,
@@ -147,15 +147,15 @@ class ResearchPipeline:
         self.on_event = None
 
     def set_event_handler(self, handler: Callable[[dict[str, Any]], None]) -> None:
-        """Send public progress and answer deltas to an optional UI subscriber."""
+        """向可选的界面订阅者发送进度和新增回答片段。"""
         self.on_event = handler
         self.refiner.on_event = handler
         if isinstance(self.client, NativeProviderClient):
             self.client.on_event = handler
 
     def _question_context(self, user_message, history, nlu, memory):
-        # Active focus contains only the latest papers. The corpus registry resolves
-        # older paper IDs still retained in historical facts and summaries.
+        # 当前关注点只包含最近的论文。语料目录负责解析
+        # 历史事实和摘要中仍保留的旧论文标识符。
         titles = {}
         if nlu.get('intent') == 'follow_up' and self.config.papers_meta_path.exists():
             titles = {paper['paper_id']: paper['title']
@@ -174,7 +174,7 @@ class ResearchPipeline:
         *,
         searcher: Any | None = None,
     ) -> ResearchPipeline:
-        """Build the production pipeline against the inherited Provider registry."""
+        """通过原有模型提供方注册表创建生产问答流程。"""
         from pipeline.evidence_loop import LocalEvidenceLoop
 
         client = NativeProviderClient(config)
@@ -199,7 +199,7 @@ class ResearchPipeline:
         try:
             with timer:
                 output = operation()
-        except Exception as exc:  # noqa: BLE001 - stage boundary must degrade safely
+        except Exception as exc:  # noqa: BLE001 - 阶段失败时需要降级处理
             error = f"{type(exc).__name__}: {exc}"
             trace.record(
                 name,
@@ -276,6 +276,7 @@ class ResearchPipeline:
         self._mark_refinement_degradation(trace, start)
         return result
 
+    # 执行一轮问答。按意图选择证据来源，最终把引用、追踪记录和研究记忆写回会话状态。
     def run(self, user_message: str, state: AgentState) -> PipelineResult:
         if not isinstance(user_message, str):
             raise TypeError("user_message must be a string")
@@ -302,7 +303,7 @@ class ResearchPipeline:
         memory_error: str | None = None
         try:
             memory = ResearchMemory.from_dict(state.research_memory, state.memory_mode)
-        except Exception as exc:  # noqa: BLE001 - corrupted persisted state is recoverable
+        except Exception as exc:  # noqa: BLE001 - 已损坏的会话存档可恢复为空记忆
             memory_error = (
                 f"Invalid research memory was reset: {type(exc).__name__}: {exc}"
             )
@@ -356,7 +357,7 @@ class ResearchPipeline:
                     reason="NLU failed before producing a safe decision",
                 ),
             )
-            # Source and requested actions come from the original request, never the rewrite.
+            # 从用户原始请求提取检索来源和所需操作，避免改写改变执行意图。
             request = dict(guard.get("request", {}))
             nlu["request"] = request
             source = request.get("search_source", "unspecified")
@@ -415,7 +416,7 @@ class ResearchPipeline:
                 if self.evidence_loop is not None:
                     refinement = self.evidence_loop.run(nlu, context, state.citations, trace, self._emit)
                 else:
-                    # Completion-only clients also serve the offline evaluation baseline.
+                    # 仅实现模型补全接口的客户端也供离线基线评测使用。
                     refinement = self._refine(trace, nlu["standalone_query"], nlu.get("sparse_query_en"),
                                               context=context)
                 evidence = refinement.evidence
@@ -473,7 +474,7 @@ class ResearchPipeline:
             if imported.get("status") == "error":
                 trace.stages[-1].status = "error"
 
-        # The final user-visible refusal takes precedence over Reflect's provisional answer.
+        # 生成阶段的拒绝结果优先于证据判断阶段的临时结论。
         final_action = "refuse" if generated.get("fallback") else reflection["action"]
         memory_reflection = {**reflection, "action": final_action}
 

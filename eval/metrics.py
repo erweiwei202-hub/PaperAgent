@@ -1,4 +1,4 @@
-"""Pure evaluation metrics with explicit failure, skip, and unevaluable counts."""
+"""计算评测指标，分别统计失败、跳过和无法评估的样本。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ EVALUATION_STATUSES = ("ok", "failed", "skipped", "unevaluable")
 
 
 def status_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
-    """Count all declared statuses; absent/unknown values are failures."""
+    """统计所有声明的状态，将缺失或未知状态记为失败。"""
     counts = {status: 0 for status in EVALUATION_STATUSES}
     for row in rows:
         status = row.get("status", "failed")
@@ -38,7 +38,7 @@ def _ok_rows(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 def intent_metrics(
     rows: Sequence[Mapping[str, Any]], labels: Sequence[str]
 ) -> dict[str, Any]:
-    """Compute exact intent accuracy and a gold-by-prediction confusion matrix."""
+    """计算意图分类的准确率，以及以标准标签为行、预测为列的混淆矩阵。"""
     label_list = list(dict.fromkeys(labels))
     predicted_labels = [*label_list, "__unknown__"]
     matrix = {
@@ -74,7 +74,7 @@ def _contains_requirement(output: str, requirement: str) -> bool:
 
 
 def rewrite_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Score whether a rewrite preserves every annotated entity/reference/constraint."""
+    """判断改写是否保留标注的每个实体、指代和约束。"""
     details: list[dict[str, Any]] = []
     for row in rows:
         status = row.get("status", "failed")
@@ -119,7 +119,7 @@ def rewrite_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def recall_at_k(
     rows: Sequence[Mapping[str, Any]], ks: Iterable[int] = (1, 5, 10)
 ) -> dict[str, Any]:
-    """Return query-level hit recall: any relevant chunk in the first K is a hit."""
+    """计算查询级命中率，前 K 个结果中任一相关段落即为命中。"""
     k_values = tuple(dict.fromkeys(ks))
     if not k_values or any(
         not isinstance(k, int) or isinstance(k, bool) or k <= 0 for k in k_values
@@ -167,7 +167,7 @@ def recall_at_k(
 def classification_accuracy(
     rows: Sequence[Mapping[str, Any]], expected_key: str, predicted_key: str
 ) -> dict[str, Any]:
-    """Accuracy for boundary/refusal decisions with standard coverage fields."""
+    """计算边界与拒绝决策的准确率，并返回统一的覆盖率字段。"""
     valid = _ok_rows(rows)
     coverage = _coverage(rows)
     return {
@@ -182,10 +182,10 @@ def classification_accuracy(
 
 
 def citation_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Compute citation validity plus ground-truth precision and recall.
+    """计算引用有效性，以及相对标准标注的精确率和召回率。
 
-    Duplicate occurrences remain in the denominator and only their first occurrence
-    can be valid/correct, so repeating a citation cannot improve the scores.
+    重复引用仍计入分母，只有首次出现可记为有效或正确。
+    重复同一引用不会提高分数。
     """
     valid_count = 0
     predicted_count = 0
@@ -214,7 +214,7 @@ def citation_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def pipeline_success(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Conjunction of routing, retrieval, answer/refusal, and citation correctness."""
+    """检查路由、检索、回答或拒绝以及引用是否全部正确。"""
     details: list[dict[str, Any]] = []
     keys = ("routing_ok", "retrieval_ok", "answer_or_refusal_ok", "citations_ok")
     for row in _ok_rows(rows):
@@ -241,7 +241,7 @@ def pipeline_success(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def memory_consistency(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Measure required-item retention independently for all three memory modes."""
+    """分别统计三种记忆模式对必需信息的保留率。"""
     results: dict[str, Any] = {}
     for mode in ("off", "on", "compressed"):
         mode_rows = [row for row in rows if row.get("mode") == mode]
@@ -263,7 +263,7 @@ def memory_consistency(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def token_overhead(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Average provider tokens/context by mode and deltas versus memory-off."""
+    """按模式统计模型平均 Token 用量和上下文长度，并计算与关闭记忆时的差值。"""
     results: dict[str, Any] = {}
     for mode in ("off", "on", "compressed"):
         mode_rows = [row for row in rows if row.get("mode") == mode]

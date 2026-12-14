@@ -1,4 +1,4 @@
-"""arXiv literature search and bounded PDF downloads from the same public source."""
+"""在 arXiv 检索文献，从同一公开来源下载 PDF，并限制下载大小。"""
 
 import re
 import threading
@@ -15,7 +15,7 @@ _last_request = 0.0
 
 
 def arxiv_id(value):
-    """Accept modern and legacy arXiv identifiers, optionally in canonical URLs."""
+    """接受新旧 arXiv 标识符，也可从规范链接中解析。"""
     value = re.sub(r'^https?://(?:export\.)?arxiv\.org/(?:abs|pdf)/', '', value)
     value = re.sub(r'\.pdf$', '', value)
     if not re.fullmatch(r'(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?', value):
@@ -34,7 +34,7 @@ class ArxivSearch:
     @contextmanager
     def connection(self):
         global _last_request
-        # arXiv requires a single connection and at least three seconds between calls.
+        # arXiv 要求单连接，请求之间至少间隔三秒。
         with _lock:
             time.sleep(max(0, 3 - (time.monotonic() - _last_request)))
 

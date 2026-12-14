@@ -1,4 +1,4 @@
-"""Adapter from the inherited Provider stream API to stage completions."""
+"""将原有提供方的流式 API 适配为各阶段使用的模型调用接口。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from providers import AssistantTurn, TextChunk, stream
 
 
 class NativeProviderClient:
-    """Expose the repository's streaming Provider as a stage completion client."""
+    """通过阶段调用接口复用仓库已有的流式模型提供方。"""
 
     def __init__(self, config: Mapping[str, Any]):
         self.config = dict(config)
@@ -57,7 +57,7 @@ class NativeProviderClient:
         return completed.text
 
     def metered_stream(self, stage: str, **request):
-        """Account for one provider request, including intermediate evidence tool turns."""
+        """记录一次模型请求的用量，包括证据工具循环中的中间调用。"""
         prompt = request["system"] + prompt_json(request["messages"]) + prompt_json(request["tool_schemas"])
         call = {"stage": stage, "model": self.model, "input_tokens": None, "output_tokens": None,
                 "estimated_input_tokens": estimate_text_tokens(prompt), "status": "error"}

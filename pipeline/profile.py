@@ -1,4 +1,4 @@
-"""Explicit user-authored workspace memories, separate from cited research facts."""
+"""维护由用户明确提供的工作区记忆，与有引用的研究事实分别保存。"""
 from __future__ import annotations
 
 import re
@@ -13,7 +13,7 @@ MAX_LENGTH = 800
 
 
 class ProfileInputError(ValueError):
-    """A user edit that cannot fit in the personal profile."""
+    """用户填写的内容超过个人档案的限制时抛出。"""
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class ProfileTurn:
         return not self.remaining and bool(self.changes or self.read)
 
     def apply(self, store):
-        """Return current values, the trace receipt, and any local chat reply."""
+        """返回当前档案内容、追踪记录和本地生成的聊天回复（如有）。"""
         try:
             snapshot = store.update_profile(self.changes) if self.changes else store.profile()
         except ProfileInputError as exc:
@@ -69,7 +69,7 @@ _DECLARATIONS = (
     ("background", re.compile(r"我是(?P<value>[^，,？?]{0,24}(?:学生|研究生|工程师|研究员|教师|博士后))")),
     ("direction", re.compile(r"我(?:的工作)?长期研究(?P<value>[^，,？?]+)")),
 )
-# Only consume declarations at the start, leaving a following request in the ordinary QA path.
+# 只解析开头的个人档案声明，后续请求继续走常规问答流程。
 _NEXT_CLAUSE = r"请|帮我|能否|能不能|顺便|这篇|这次|什么是|我的(?:身份|研究|回答)|以后|今后"
 _BOUNDARY = re.compile(rf"[。！!；;\n]+|(?<=[.?？])\s+|(?<=[?？])(?={_NEXT_CLAUSE})|[，,]\s*(?=(?:{_NEXT_CLAUSE}))")
 _ASKING = re.compile(r"^(?:不是|否|什么|啥|哪个|哪种|怎样|怎么|如何|为什么)|[?？]|(?:吗|呢)$")
@@ -128,7 +128,7 @@ def parse_profile_turn(message: str) -> ProfileTurn:
 
 
 def requested_focus(profile, question):
-    """Only expose the subject the reader refers to in this turn."""
+    """只返回本轮阅读涉及的研究主题。"""
     focus = {}
     if re.search(r"我的(?:当前)?研究方向|\bmy research (?:direction|focus|area)\b", question, re.I):
         focus["direction"] = profile.get("direction")
@@ -141,7 +141,7 @@ def requested_focus(profile, question):
 
 
 def generation_guidance(profile, question):
-    """User context may shape presentation. It cannot substantiate a paper claim."""
+    """用户上下文可调整回答方式，论文主张仍需原文证据。"""
     values = {k: profile[k] for k in ("preference", "background") if profile.get(k)}
     values.update(requested_focus(profile, question))
     if not values:

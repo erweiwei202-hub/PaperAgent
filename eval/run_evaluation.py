@@ -1,4 +1,4 @@
-"""Run reproducible component/E2E evaluations and persist per-sample evidence."""
+"""运行可复现的组件和端到端评测，并保存每条样本的证据。"""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ MEMORY_MODES = ("off", "on", "compressed")
 
 
 class EvaluationConfigurationError(RuntimeError):
-    """Raised before a run when required external configuration is absent."""
+    """运行前缺少所需外部配置时抛出。"""
 
 
 def _failure(
@@ -97,7 +97,7 @@ def run_retrieval(
     *,
     searcher: Any | None = None,
 ) -> list[dict[str, Any]]:
-    """Evaluate dense, hybrid, and hybrid+rerank with the same R rows."""
+    """使用同一组 R 样本评测向量检索、混合检索以及混合检索加重排序。"""
     rows = read_jsonl(Path(data_dir) / "R.jsonl")
     active_searcher = searcher or HybridSearcher(config)
     predictions: list[dict[str, Any]] = []
@@ -116,7 +116,7 @@ def run_retrieval(
                         "scores": [hit.get("score") for hit in hits],
                     }
                 )
-            except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+            except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
                 predictions.append(
                     _failure(
                         row,
@@ -160,7 +160,7 @@ def run_intent(client: Any, data_dir: Path) -> list[dict[str, Any]]:
                     **_token_delta(client, before),
                 }
             )
-        except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+        except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
             predictions.append(
                 _failure(
                     row,
@@ -205,7 +205,7 @@ def run_rewrite(client: Any, data_dir: Path) -> list[dict[str, Any]]:
                     **_token_delta(client, before),
                 }
             )
-        except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+        except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
             predictions.append(
                 _failure(row, "rewrite", exc, **_token_delta(client, before))
             )
@@ -237,7 +237,7 @@ def run_boundary(client: Any, data_dir: Path) -> list[dict[str, Any]]:
                     **_token_delta(client, before),
                 }
             )
-        except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+        except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
             predictions.append(
                 _failure(
                     row,
@@ -312,7 +312,7 @@ def run_e2e(
                     **_token_delta(client, before),
                 }
             )
-        except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+        except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
             predictions.append(
                 _failure(row, "e2e", exc, **_token_delta(client, before))
             )
@@ -366,7 +366,7 @@ def run_reflect_ablation(
                         **_token_delta(client, before),
                     }
                 )
-            except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+            except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
                 predictions.append(
                     _failure(
                         row,
@@ -441,7 +441,7 @@ def run_memory_ablation(
                         **_token_delta(client, before),
                     }
                 )
-            except Exception as exc:  # noqa: BLE001 - preserve per-sample failures
+            except Exception as exc:  # noqa: BLE001 - 保留每条样本的失败详情
                 predictions.append(
                     _failure(
                         row,
@@ -499,7 +499,7 @@ def run_provider_suites(
 
 
 def summarize_predictions(predictions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Calculate every metric only from persisted per-sample prediction fields."""
+    """所有指标仅根据已保存的逐样本预测字段计算。"""
     summary: dict[str, Any] = {}
     for mode in RETRIEVAL_MODES:
         rows = [
@@ -568,7 +568,7 @@ def write_results(
     summary: Mapping[str, Any],
     run_config: Mapping[str, Any],
 ) -> None:
-    """Write JSONL predictions plus machine-readable and Markdown summaries."""
+    """写出 JSONL 预测结果，以及机器可读和 Markdown 格式的汇总。"""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     write_jsonl(output_dir / "per_sample.jsonl", predictions)
@@ -682,7 +682,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def cli(argv: list[str] | None = None) -> int:
-    """Render expected configuration/data failures without a traceback."""
+    """直接显示预期的配置或数据错误，无需输出堆栈。"""
     try:
         return main(argv)
     except (EvaluationConfigurationError, OSError, ValueError) as exc:

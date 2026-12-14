@@ -1,11 +1,11 @@
-"""Tests for compaction.py — token estimation, context limits, snipping, split point."""
+"""测试 Token 估算、上下文上限、旧结果截短和消息分割点。"""
 
 from __future__ import annotations
 
 import os
 import sys
 
-# Ensure project root is on sys.path
+# 确保项目根目录在 sys.path 中。
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from compaction import (
@@ -15,14 +15,14 @@ from compaction import (
     snip_old_tool_results,
 )
 
-# ── estimate_tokens ───────────────────────────────────────────────────────
+# ── 测试 Token 数估算（estimate_tokens） ───────────────────────────────────
 
 
 class TestEstimateTokens:
     def test_simple_messages(self):
         msgs = [
-            {"role": "user", "content": "Hello world"},  # 11 chars
-            {"role": "assistant", "content": "Hi there!"},  # 9 chars
+            {"role": "user", "content": "Hello world"},  # 11 个字符。
+            {"role": "assistant", "content": "Hi there!"},  # 9 个字符。
         ]
         result = estimate_tokens(msgs)
         # (11 + 9) / 3.5 = 5.71 -> 5
@@ -48,7 +48,7 @@ class TestEstimateTokens:
         assert result == int(350 / 3.5)
 
     def test_structured_content(self):
-        """Content that is a list of dicts (e.g. Anthropic tool_result blocks)."""
+        """测试内容是字典列表的情况，例如 Anthropic 的工具结果块。"""
         msgs = [
             {
                 "role": "user",
@@ -72,11 +72,11 @@ class TestEstimateTokens:
             },
         ]
         result = estimate_tokens(msgs)
-        # content "ok" (2) + tool_calls string values: "c1" (2) + "Bash" (4) = 8
+        # 正文 ok 有 2 个字符，工具调用中的 c1 和 Bash 分别有 2 和 4 个，共 8 个。
         assert result == int(8 / 3.5)
 
 
-# ── get_context_limit ─────────────────────────────────────────────────────
+# ── 测试上下文窗口上限（get_context_limit） ────────────────────────────────
 
 
 class TestGetContextLimit:
@@ -96,14 +96,14 @@ class TestGetContextLimit:
         assert get_context_limit("qwen-max") == 1000000
 
     def test_unknown_model_fallback(self):
-        # Unknown models fall back to openai provider which has 128000
+        # 未知模型使用 OpenAI 的默认上下文上限 128000。
         assert get_context_limit("some-random-model-xyz") == 128000
 
     def test_explicit_provider_prefix(self):
         assert get_context_limit("ollama/llama3.3") == 128000
 
 
-# ── snip_old_tool_results ─────────────────────────────────────────────────
+# ── 测试旧工具结果截短（snip_old_tool_results） ────────────────────────────
 
 
 class TestSnipOldToolResults:
@@ -127,7 +127,7 @@ class TestSnipOldToolResults:
             {"role": "user", "content": "never mind"},
         ]
         result = snip_old_tool_results(msgs, max_chars=2000, preserve_last_n_turns=6)
-        assert result is msgs  # mutated in place
+        assert result is msgs  # 原列表已被直接修改。
         tool_msg = msgs[2]
         assert len(tool_msg["content"]) < 5000
         assert "snipped" in tool_msg["content"]
@@ -144,9 +144,9 @@ class TestSnipOldToolResults:
                 "content": long_content,
             },
         ]
-        # All 3 messages are within preserve_last_n_turns=6
+        # 3 条消息全部落在 preserve_last_n_turns=6 的保留范围内。
         snip_old_tool_results(msgs, max_chars=2000, preserve_last_n_turns=6)
-        assert msgs[2]["content"] == long_content  # not truncated
+        assert msgs[2]["content"] == long_content  # 消息完整保留。
 
     def test_short_tool_results_not_touched(self):
         msgs = [
@@ -175,7 +175,7 @@ class TestSnipOldToolResults:
         assert msgs[0]["content"] == "X" * 5000
 
 
-# ── find_split_point ──────────────────────────────────────────────────────
+# ── 测试消息分割点（find_split_point） ─────────────────────────────────────
 
 
 class TestFindSplitPoint:
@@ -188,7 +188,7 @@ class TestFindSplitPoint:
             {"role": "user", "content": "E" * 1000},
         ]
         idx = find_split_point(msgs, keep_ratio=0.3)
-        # With equal-size messages and keep_ratio=0.3, split should be around index 3-4
+        # 消息长度相同且 keep_ratio 为 0.3 时，分割点应在索引 3 到 4 附近。
         assert 2 <= idx <= 4
 
     def test_single_message(self):
@@ -201,11 +201,11 @@ class TestFindSplitPoint:
         assert idx == 0
 
     def test_split_preserves_recent(self):
-        # Recent portion should contain ~30% of tokens
+        # 近期消息应包含约 30% 的 Token。
         msgs = [{"role": "user", "content": "X" * 100} for _ in range(10)]
         idx = find_split_point(msgs, keep_ratio=0.3)
         total = estimate_tokens(msgs)
         recent = estimate_tokens(msgs[idx:])
-        # Recent should be roughly 30% of total (allow some tolerance)
+        # 近期部分应约占总量的 30%，允许少量偏差。
         assert recent >= total * 0.2
         assert recent <= total * 0.5

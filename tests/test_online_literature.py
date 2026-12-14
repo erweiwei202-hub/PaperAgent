@@ -1,4 +1,4 @@
-"""Source preservation, real HTTP parsing and import workflows using synthetic papers."""
+"""用合成论文测试来源保留、真实 HTTP 响应解析及导入流程。"""
 
 import json
 from unittest.mock import Mock
@@ -36,7 +36,7 @@ def model(source='web', count=2, importing=False, selected=(1, 2, 3)):
     return standard_client(
         Guardrails=json.dumps(allow_guard(search_source=source, result_count=count, import_requested=importing)),
         NLU=json.dumps({'intent': 'follow_up', 'request_type': 'paper_discovery',
-            # Reproduce the original defect: a bad rewrite may NOT change execution source.
+            # 复现原问题：错误的改写不能改变查询时使用的来源。
             'standalone_query': '在本地找 Cedar 相关论文', 'needs_retrieval': True,
             'knowledge_mode': 'paper', 'reason': 'related papers', 'excluded_titles': [],
             'web_query': 'all:retrieval AND all:reflection'}),

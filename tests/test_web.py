@@ -1,4 +1,4 @@
-"""Web workflows with the real pipeline and offline model/retrieval fixtures."""
+"""使用真实问答流程和离线模型、检索替身测试网页工作流。"""
 
 import json
 import threading
@@ -85,7 +85,7 @@ def test_intro_then_concepts_are_generated_after_session_restore(setup):
     model = SequenceClient(
         json.dumps({"action": "introduce", "reason": "public introduction"}),
         json.dumps(allow_guard('RAG definition')),
-        json.dumps(general_nlu(intent="meta")),  # The actual erroneous model classification.
+        json.dumps(general_nlu(intent="meta")),  # 模拟实际出现过的模型误分类。
         json.dumps(general_nlu()),
         "RAG 是检索增强生成，先检索资料，再结合资料回答。",
         json.dumps(allow_guard('follow up')),
@@ -293,7 +293,7 @@ def test_failed_generation_points_to_web_trace(setup):
         assert generation['grounding_validation']['claims'][0]['reason'] == 'unsupported'
         assert 'draft_answer' not in json.dumps(result)
 
-    # Diagnostics survive restart, remain private, and are deleted with their session.
+    # 诊断记录在重启后仍保留，只供本会话使用，并随会话一同删除。
     with TestClient(create_app(*setup, pipeline_factory=rejected), headers=HEADERS) as client:
         with client.app.state.workspace.store.connect() as db:
             assert db.execute('SELECT COUNT(*) FROM job_traces').fetchone()[0] == 1

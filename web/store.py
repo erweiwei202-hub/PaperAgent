@@ -1,4 +1,4 @@
-"""SQLite persistence. Model state stays private; jobs store reader-facing results."""
+"""使用 SQLite 保存工作区，将私有模型状态与任务的读者可见结果分别保存。"""
 
 import json
 import sqlite3
@@ -10,7 +10,7 @@ from pipeline.profile import LABELS, MAX_LENGTH, ProfileInputError
 
 
 class ProfileChanged(ValueError):
-    """An editor saved against an older version of this field."""
+    """编辑提交时，该字段已被其他操作更新。"""
 
 
 def dumps(value):
@@ -99,7 +99,7 @@ class Store:
             return self._profile(db)
 
     def update_profile(self, changes, *, expected=None):
-        """Apply one user message atomically, or one edit against its displayed revision."""
+        """原子写入一条消息中的修改，或按界面显示的版本保存单字段编辑。"""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             for change in changes:

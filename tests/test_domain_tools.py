@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 import retrieval.hybrid_search as hybrid
-import tools  # noqa: F401 - importing registers built-in and domain ToolDefs
+import tools  # noqa: F401 - 导入模块时注册内置工具和论文研究工具
 from tool_registry import execute_tool, get_tool_schemas
 
 

@@ -1,4 +1,4 @@
-"""Single-user HTTP API. One worker serializes model calls and index publication."""
+"""面向单用户的 HTTP API，模型调用和索引发布由同一个工作线程串行处理。"""
 
 import json
 import logging
@@ -52,6 +52,7 @@ class Workspace:
         self.live_jobs = {}
         self.store.recover_jobs()
 
+    # 先持久化排队任务，再交给单线程执行器，以便网页立即返回任务 ID。
     def submit(self, kind, payload, session_id=None):
         job_id = self.store.add_job(kind, payload, session_id)
         self.live_jobs[job_id] = LiveJob()
@@ -129,6 +130,7 @@ class Workspace:
         return {"message": "导入结果：\n\n" + "\n\n".join(f"{i}. {text}" for i, text in enumerate(reports, 1)),
                 "status": "error" if failed else "ok"}
 
+    # 恢复会话，执行一轮问答，再将读者可见的回答和私有状态一起保存。
     def chat(self, job_id, session_id, question, online_enabled=False):
         saved = self.store.session(session_id)
         state = AgentState(**json.loads(saved["state"]))
@@ -172,7 +174,7 @@ class Workspace:
         public = {"answer_html": answer_html(display_answer, references), "references": references,
                   "action": result.action, "trace": readable_trace(result.trace), "usage": result.usage}
         publish({"type": "progress", "message": "正在保存回答和引用"})
-        # The model needs conversational memory, not copies of every previous search result.
+        # 会话状态保留模型需要的对话记忆，历史检索结果无需逐份复制。
         private = asdict(state)
         private["turn_traces"] = []
         private["retrieval_state"] = {}
@@ -184,6 +186,7 @@ class Workspace:
             db.execute("UPDATE jobs SET status='completed',result=? WHERE id=?", (dumps(public), job_id))
 
 
+# 组装本地工作台的依赖、生命周期和路由，允许测试替换问答流程与索引构建。
 def create_app(config, data_dir, *, pipeline_factory=None, index_builder=None):
     workspace = Workspace(config, data_dir, pipeline_factory=pipeline_factory, index_builder=index_builder)
 
@@ -200,7 +203,7 @@ def create_app(config, data_dir, *, pipeline_factory=None, index_builder=None):
 
     @app.middleware("http")
     async def local_requests(request: Request, call_next):
-        # A different website must not spend the user's API balance or upload files.
+        # 校验请求来源，避免其他网站替用户调用付费 API 或上传文件。
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
             if request.headers.get("x-paperagent") != "workspace" or (origin and urlsplit(origin).netloc != request.headers.get("host")):

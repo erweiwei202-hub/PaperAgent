@@ -1,4 +1,4 @@
-"""Domain knowledge routing, partial evidence and paper-level citations."""
+"""测试领域知识路由、部分证据和论文级引用。"""
 
 import json
 
@@ -39,7 +39,7 @@ def test_general_question_and_follow_up_skip_search_and_do_not_create_paper_fact
             result.trace.stages[2].status == result.trace.stages[3].status == "skipped"
         )
     assert searcher.calls == 0
-    assert client.values["Reflect"] and client.values["Grounding"]  # Never called.
+    assert client.values["Reflect"] and client.values["Grounding"]  # 此测试场景不会调用该方法。
     assert not state.research_memory["facts"]
     assert "RAG 先检索" in state.messages[1]["content"]
 
@@ -244,7 +244,7 @@ def test_paper_numbering_deduplicates_chunks_and_enriches_matching_sources(tmp_p
     assert body.startswith("A [1].")
     assert refs[0]["chunk_ids"] == ["c1", "c2"]
     body, _ = format_references("A [p1/c1]", [EVIDENCE], metadata)
-    assert "ICLR" not in body  # Same ID, unrelated source.
+    assert "ICLR" not in body  # 标识符相同，来源不同。
     assert format_references("Plain explanation", [], tmp_path / "missing") == (
         "Plain explanation",
         [],

@@ -1,4 +1,4 @@
-"""Standalone dense/sparse/RRF/Cross-Encoder retrieval services."""
+"""独立提供向量与关键词检索、RRF 融合和交叉编码器重排序。"""
 from __future__ import annotations
 
 import re
@@ -29,7 +29,7 @@ class HybridSearcher:
         self._chunks = None
 
     def catalogue(self, excluded_titles: list[str]) -> list[dict]:
-        """One introduction per indexed paper, independent of chunk ranking."""
+        """每篇已索引论文各取一条引介内容，独立于段落排名。"""
         def normalize(text):
             return re.sub(r'[^\w]', '', text.casefold())
         excluded = {normalize(title) for title in excluded_titles}
@@ -39,7 +39,7 @@ class HybridSearcher:
             if excluded.intersection(normalize(value) for value in identities):
                 continue
             grouped.setdefault(chunk['paper_id'], []).append(chunk)
-        # These remain real chunk identities, so every returned paper can be cited.
+        # 保留真实段落标识符，确保返回的论文均可引用。
         result = []
         for chunks in grouped.values():
             introduction = sorted(chunks, key=lambda c: (c.get('section', '').casefold() != 'abstract', c['chunk_index']))[:2]
@@ -55,6 +55,7 @@ class HybridSearcher:
             return False
         return not sections or chunk["section"].casefold() in {str(value).casefold() for value in sections}
 
+    # 分别执行向量检索和可选的 BM25 检索，合并排名后按论文或章节筛选。
     def candidates(self, query: str, *, mode: str = "hybrid",
                    filters: dict | None = None, sparse_query: str | None = None) -> list[dict]:
         query = (query or "").strip()
@@ -94,6 +95,7 @@ class HybridSearcher:
                 break
         return results
 
+    # 用交叉编码器计算相关性，混合模式还会将新排名与各检索渠道的排名融合。
     def rerank_candidates(self, query: str, candidates: list[dict], top_k: int | None = None) -> list[dict]:
         top_k = top_k or self.config.result_top_k
         by_id = {item["chunk_id"]: item for item in candidates}
@@ -125,7 +127,7 @@ class HybridSearcher:
         return candidates[:top_k]
 
     def passages(self, chunk_id: str, context: int = 0) -> list[dict]:
-        """Keep the original chunk identity and text for every neighboring passage."""
+        """相邻段落各自保留原始标识符和文本。"""
         if not isinstance(context, int) or isinstance(context, bool) or context < 0 or context > 10:
             raise ValueError("context must be an integer between 0 and 10")
         target = self.chunks.get((chunk_id or "").strip())

@@ -1,4 +1,4 @@
-"""Token comparisons must include all task calls and keep judge cost separate."""
+"""比较 Token 时纳入全部任务调用，并单独统计评分开销。"""
 
 import pytest
 
@@ -48,7 +48,7 @@ def test_judge_cannot_reward_refusing_an_answerable_question():
 
 
 def test_full_fixture_has_complete_dialogues_and_does_not_double_count_e70():
-    # Fixture construction needs the downloaded public chunks, not model inference.
+    # 构造测试数据需要下载完成的公开段落，无需模型推理。
     if not (ROOT / 'corpus/chunks.jsonl').exists():
         pytest.skip('public corpus has not been prepared')
     fixture = build_fixture(ROOT, 'full')
@@ -67,7 +67,7 @@ def test_full_fixture_has_complete_dialogues_and_does_not_double_count_e70():
 
 def test_uncertainty_resamples_whole_paired_dialogues_not_individual_turns():
     rows = [{'dialogue': 'a'}, {'dialogue': 'a'}, {'dialogue': 'b'}, {'dialogue': 'b'}]
-    # Each complete conversation saves 20%; its individual turns vary greatly.
+    # 每段完整对话节省 20%，但各轮节省比例差异很大。
     records = {
         'baseline': [{'calls': [call('Generate', n, 0)]} for n in (90, 10, 30, 70)],
         'optimized': [{'calls': [call('Generate', n, 0)]} for n in (5, 75, 75, 5)],

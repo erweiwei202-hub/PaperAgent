@@ -1,4 +1,4 @@
-"""Explicit public projections: no chunks, prompts, model state, or local paths."""
+"""构造前端可见的数据，省略段落正文、提示词、模型状态和本机路径。"""
 
 import json
 import re
@@ -14,7 +14,7 @@ from pipeline.usage import estimate_text_tokens
 
 
 def session_metrics(state, turns):
-    """Expose only counts; conversation text and memory contents remain private."""
+    """仅返回统计数值，会话文本和记忆内容留在服务端。"""
     finished = [turn for turn in turns if turn['status'] in {'completed', 'error'}]
     usage = [turn['result']['usage'] for turn in finished if (turn.get('result') or {}).get('usage') is not None]
     input_tokens = state.get('total_input_tokens', 0)
@@ -43,7 +43,7 @@ def public_url(value):
 
 
 def answer_html(answer, references):
-    # The browser renders bibliography cards separately from the answer body.
+    # 浏览器在回答正文之外单独渲染参考文献卡片。
     if references:
         answer = answer.rsplit("\n\n参考文献\n", 1)[0]
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
@@ -56,20 +56,20 @@ def answer_html(answer, references):
             return match[0]
         return f'<button class="citation" data-reference="{number}" aria-label="查看参考文献 {number}">[{number}]</button>'
 
-    # Replace only escaped text tokens, never code blocks or HTML attributes.
+    # 只替换转义后的正文引用标记，跳过代码块和 HTML 属性。
     def render_text(items, idx, options, env):
         escaped = escapeHtml(items[idx].content)
         return re.sub(r"\[(\d+)\]", link_citation, escaped)
 
     md.renderer.rules["text"] = render_text
-    # External images can leak reading activity; show their alt text instead.
+    # 外部图片请求可能暴露阅读行为，界面只显示其替代文本。
     md.renderer.rules["image"] = lambda items, idx, options, env: "[图片]"
     return md.renderer.render(tokens, md.options, {})
 
 
 def streaming_answer_html(text):
-    """Render a partial answer without exposing internal or half-written citation IDs."""
-    # A citation can arrive across multiple network chunks. Hold its unfinished suffix.
+    """渲染尚未写完的回答，隐藏内部标识符和不完整的引用标记。"""
+    # 引用标记可能跨多个网络片段，因此暂缓显示末尾尚未完整的部分。
     if text.rfind("[") > text.rfind("]"):
         text = text[:text.rfind("[")]
     numbers = {}

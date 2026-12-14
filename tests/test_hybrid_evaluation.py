@@ -1,4 +1,4 @@
-"""Retrieval tuning must keep papers together and exclude validation labels."""
+"""验证检索调参时按论文划分数据，并排除验证集标签。"""
 
 from copy import deepcopy
 import json

@@ -1,4 +1,4 @@
-"""Render verified chunk references as paper-level numbers for readers."""
+"""将通过校验的段落引用转换为面向读者的论文编号。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 CITATION_PATTERN = re.compile(r"\[[ \t]*([^\[\]/\s]+)[ \t]*/[ \t]*([^\[\]/\s]+)[ \t]*\]")
 
 
+# 按论文首次被引用的顺序分配编号，同时保留每篇论文引用的段落标识符。
 def format_references(
     answer: str, evidence: list[dict], metadata_path: Path
 ) -> tuple[str, list[dict]]:
@@ -31,7 +32,7 @@ def format_references(
             references[paper]["chunk_ids"].append(chunk)
             continue
         meta = metadata.get(paper, {})
-        # A custom corpus can reuse an ID; enrich only when the source matches.
+        # 自定义语料可能复用同一标识符，只有来源一致才补充元数据。
         if not item.get("source") or item["source"] not in {
             meta.get("source_url"),
             meta.get("pdf_url"),

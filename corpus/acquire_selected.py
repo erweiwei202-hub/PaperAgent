@@ -1,4 +1,4 @@
-"""Download a reviewed paper list, preserving full texts and reproducible hashes."""
+"""下载经审阅的论文清单，保留全文及用于复现的内容哈希。"""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def acquire(paper: dict, root: Path) -> dict:
             if not response.content.startswith(b"%PDF"):
                 raise ValueError(f"{pid}: download is not a PDF")
             pdf_path.write_bytes(response.content)
-        # Metadata pages can be blocked even when the publisher PDF is public.
+        # 出版方的 PDF 公开时，元数据页面仍可能无法访问。
         if not source_path.exists():
             try:
                 response = client.get(paper["source_url"])
@@ -81,7 +81,7 @@ def main():
         rows = list(
             pool.map(lambda paper: acquire(paper, args.corpus_dir), selected["papers"])
         )
-    # Publish metadata only after the entire frozen selection has been acquired.
+    # 固定清单中的论文全部获取成功后才发布元数据。
     (args.corpus_dir / "papers_meta.jsonl").write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
         encoding="utf-8",

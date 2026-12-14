@@ -1,4 +1,4 @@
-"""Tests for retrieval/fuse.py — RRF (Reciprocal Rank Fusion)."""
+"""测试倒数排名融合（RRF）。"""
 
 from __future__ import annotations
 

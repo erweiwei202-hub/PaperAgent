@@ -1,9 +1,7 @@
-"""Synthetic multi-turn checks with a context-sensitive model double.
+"""用能识别上下文的模型替身验证合成的多轮对话。
 
-The double reads the prompts actually passed to Reflect/Generate. It asks for
-clarification when the target answer is missing and refuses unsupported claims.
-Consequently these scenarios reproduce the original bug if context is removed;
-they do not simply return a pre-scripted successful answer for every call.
+替身读取实际传给证据判断和生成阶段的提示词。目标答案缺失时，
+它会要求澄清并拒绝无证据的主张。移除上下文即可复现原问题。
 """
 
 import json
@@ -82,8 +80,8 @@ class ContextCheckingModel:
         if stage == "Guardrails":
             return dumps(allow_guard('asking for paper evidence'))
         if stage == "NLU":
-            # Deliberately retain the incomplete rewrite from the reported failure.
-            # Downstream stages must still receive the question's conversational referent.
+            # 刻意保留原问题中不完整的查询改写。
+            # 下游阶段仍须获取当前问题在对话中指代的对象。
             return dumps({"intent": case["intent"], "knowledge_mode": "paper",
                           "standalone_query": case.get("rewritten_query", "Which part of the paper supports that answer?"),
                           "needs_retrieval": True, "reason": "evidence follow-up",

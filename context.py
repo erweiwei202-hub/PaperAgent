@@ -1,4 +1,4 @@
-"""System context: CLAUDE.md, git info, cwd injection."""
+"""将 CLAUDE.md、Git 状态和当前目录纳入系统上下文。"""
 import os
 import subprocess
 from pathlib import Path
@@ -35,7 +35,7 @@ You help users with software engineering tasks: writing code, debugging, refacto
 
 
 def get_git_info() -> str:
-    """Return git branch/status summary if in a git repo."""
+    """当前目录属于 Git 仓库时，返回分支和状态摘要。"""
     try:
         branch = subprocess.check_output(
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],
@@ -58,10 +58,10 @@ def get_git_info() -> str:
 
 
 def get_claude_md() -> str:
-    """Load CLAUDE.md from cwd or parents, and ~/.claude/CLAUDE.md."""
+    """从当前目录或上级目录，以及用户目录下的 `.claude` 中读取 CLAUDE.md。"""
     content_parts = []
 
-    # Global CLAUDE.md
+    # 用户级 CLAUDE.md。
     global_md = Path.home() / ".claude" / "CLAUDE.md"
     if global_md.exists():
         try:
@@ -69,7 +69,7 @@ def get_claude_md() -> str:
         except Exception:
             pass
 
-    # Project CLAUDE.md (walk up from cwd)
+    # 项目级 CLAUDE.md，从当前目录逐级向上查找。
     p = Path.cwd()
     for _ in range(10):
         candidate = p / "CLAUDE.md"

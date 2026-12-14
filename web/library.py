@@ -1,4 +1,4 @@
-"""Original documents and atomic publication of newly built search indexes."""
+"""管理原始文档，并原子发布新构建的检索索引。"""
 
 import hashlib
 import json
@@ -33,7 +33,7 @@ class Library:
         return replace(self.base_config, corpus_dir=Path(active)) if active else self.base_config
 
     def bootstrap(self):
-        """Register the existing CLI corpus once, keeping its identifiers and sources."""
+        """首次启动时登记已有的命令行语料，保留其标识符和来源。"""
         if self.store.setting("library_initialized"):
             return
         cfg = self.base_config
@@ -57,7 +57,7 @@ class Library:
                 if not text:
                     text = str(meta.get("text") or meta.get("abstract") or "")
                 if original.exists():
-                    # Own the bytes so moving a user's source folder doesn't break reading.
+                    # 在工作区保存原文件副本，用户移动原目录后仍可继续阅读。
                     name = hashlib.sha256(str(pid).encode()).hexdigest()[:24] + original.suffix.lower()
                     destination = self.root / "originals" / name
                     shutil.copyfile(original, destination)
@@ -104,6 +104,7 @@ class Library:
                 continue
         return None
 
+    # 按内容指纹去重，提取文本并保存原件。索引在后续重建时更新。
     def import_file(self, path: Path, filename: str, *, metadata=None):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         pid = metadata["paper_id"] if metadata else "upload-" + digest[:24]
@@ -142,6 +143,7 @@ class Library:
                        (pid, dumps(meta), str(destination), text))
         return {"paper_id": pid, "message": "原文已保存。点击“更新检索索引”后可用于问答。"}
 
+    # 读取原文页文本。PDF 阅读器需要文本图层时同时提供其原始布局坐标。
     def reader_pages(self, paper_id, *, layout=False, page_number=None):
         row = self.paper(paper_id)
         if not row["original"]:
@@ -173,7 +175,7 @@ class Library:
             return document[number - 1].get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False).tobytes("png")
 
     def reference_locations(self, paper_id, evidence):
-        """Return offsets into original page text, never expose retrieval chunks."""
+        """返回原文页中的精确字符偏移量，检索分块仅在服务端使用。"""
         def indexed(text):
             chars, offsets = [], []
             for index, char in enumerate(text):
@@ -203,7 +205,7 @@ class Library:
         return locations
 
     def reference_pages(self, paper_id, evidence):
-        """Locate exact text spans in originals; omit page links when unmatched."""
+        """在原文中定位精确文本范围，无法匹配时省略页码链接。"""
         row = self.paper(paper_id)
         if not row["original"] or Path(row["original"]).suffix != ".pdf":
             return []
@@ -228,7 +230,7 @@ class Library:
             return pages
 
     def rebuild(self):
-        """Build separately; publish the pointer and indexed flags in one transaction."""
+        """独立构建新索引，在同一事务中切换索引指针和论文索引状态。"""
         with self.store.connect() as db:
             rows = db.execute("SELECT * FROM papers").fetchall()
         if not rows:
@@ -250,7 +252,7 @@ class Library:
         except Exception:
             shutil.rmtree(directory)
             raise
-        # Old web snapshots are no longer used. The CLI corpus is never modified.
+        # 清理已停用的网页索引快照，保留命令行语料。
         for old in directory.parent.iterdir():
             if old != directory and old.is_dir():
                 shutil.rmtree(old)

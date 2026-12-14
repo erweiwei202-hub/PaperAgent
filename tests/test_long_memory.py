@@ -1,4 +1,4 @@
-"""Dataset provenance, isolation of solver inputs, fair modes and failure accounting."""
+"""测试数据集来源、问答输入隔离、不同模式的公平比较和失败统计。"""
 
 from __future__ import annotations
 

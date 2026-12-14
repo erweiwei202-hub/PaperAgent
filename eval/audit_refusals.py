@@ -1,4 +1,4 @@
-"""Audit actual refusal wording separately from the pipeline's action label."""
+"""独立检查回答的实际拒绝措辞与流程记录的动作标签。"""
 
 from __future__ import annotations
 

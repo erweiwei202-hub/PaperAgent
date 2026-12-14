@@ -1,4 +1,4 @@
-"""Turn/stage tracing with timings, summaries, status, and errors."""
+"""记录会话轮次和各阶段的用时、摘要、状态和错误。"""
 from __future__ import annotations
 
 import json
@@ -75,7 +75,7 @@ class TurnTrace:
 
     @classmethod
     def from_dict(cls, value: dict) -> Self:
-        """Restore a saved trace without sharing mutable state with another session."""
+        """恢复已保存的追踪记录，各会话使用独立的可变状态。"""
         if not isinstance(value, dict) or not isinstance(value.get("stages"), list):
             raise TypeError("turn trace must be an object with a stages list")
         payload = dict(value)

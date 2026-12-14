@@ -1,7 +1,7 @@
-"""Paired API-token benchmark with frozen evidence and isolated source snapshots.
+"""用固定证据和隔离的源码快照配对比较 API Token 开销。
 
-Prepare once before running. Both arms receive the same public questions/evidence;
-each maintains its own generated dialogue and compressed memory. No user chat is read.
+准备一次即可运行。两组接收相同的公开问题和证据，各自维护生成的
+对话及压缩记忆。评测不读取用户聊天。
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def source_digest(root):
 def build_fixture(root, suite='pilot'):
     chunks = {r['chunk_id']: r for r in read_jsonl(root / 'corpus/chunks.jsonl')}
     rows = []
-    # Pilot keeps complete dialogues; full includes every main/long conversation.
+    # 试运行保留所选完整对话，全量评测包含全部主对话和长对话。
     for row in read_jsonl(root / 'eval/data/long_memory.jsonl'):
         if suite == 'full' or row['conversation_id'] == 'LM-01':
             rows.append({'id': row['id'], 'dialogue': row['conversation_id'] if suite == 'full' else 'long', 'question': row['query'],
@@ -76,7 +76,7 @@ def build_fixture(root, suite='pilot'):
     for row in rows:
         evidence = [chunks[c] for c in row['gold_ids']]
         papers = {r['paper_id'] for r in evidence} or {'agentbench'}
-        # Identical complete chunks in both arms, no query-dependent or model-dependent retrieval.
+        # 两组使用相同的完整原文段落，不随查询或模型重新检索。
         extras = [c for c in chunks.values() if c['paper_id'] in papers and c['chunk_id'] not in row['gold_ids']]
         row['evidence'] = evidence + extras[:max(0, 5 - len(evidence))]
     catalogue = []
@@ -98,15 +98,15 @@ def prepare(output, baseline_ref, model, reuse_baseline=None, suite='pilot'):
         subprocess.run(['git', 'archive', commit], cwd=ROOT, stdout=archive, check=True)
         archive.seek(0)
         with tarfile.open(fileobj=archive) as contents:
-            # Only runtime modules/data, so snapshots do not become duplicate
-            # pytest suites or copy unrelated project documents.
+            # 快照仅复制运行模块和数据，避免包含重复的 pytest 测试集
+            # 或无关的项目文档。
             members = [m for m in contents.getmembers()
                        if (len(Path(m.name).parts) == 1 and m.name.endswith('.py'))
                        or Path(m.name).parts[0] in {'pipeline', 'retrieval', 'corpus'}]
             contents.extractall(baseline, members=members, filter='data')
     optimized = output / 'sources/optimized'
     shutil.copytree(baseline, optimized)
-    # Snapshot Python changes only. Never copy .env, private chats, caches or model weights.
+    # 只为 Python 源码应用工作区变更。不得复制 .env、私有会话、缓存或模型权重。
     for folder in ('', 'pipeline', 'retrieval', 'corpus'):
         for path in (optimized / folder).glob('*.py'):
             path.unlink()
@@ -169,7 +169,7 @@ class FrozenSearcher:
 
 
 def worker(output, arm, workers=3):
-    # These imports must occur AFTER selecting the snapshot, in a fresh subprocess.
+    # 在新子进程内选定源码快照后再执行这些导入。
     snapshot = output / 'sources' / arm
     sys.path.insert(0, str(snapshot))
     from agent import AgentState
@@ -321,7 +321,7 @@ def summarize_records(records, judgments):
 
 
 def evaluation_groups(rows, e70_ids):
-    """E70 is a view of M120, never an additional set of API calls."""
+    """E70 是 M120 的子集视图，无需额外的 API 调用。"""
     members = {
         'main_dialogues': [i for i, r in enumerate(rows) if r['id'].startswith('M-')],
         'long_dialogues': [i for i, r in enumerate(rows) if r['id'].startswith('LM-')],
@@ -332,7 +332,7 @@ def evaluation_groups(rows, e70_ids):
 
 
 def conversation_bootstrap(rows, records, samples=2000, seed=17):
-    """Resample paired conversations, keeping correlated turns together."""
+    """以配对对话为单位重采样，同一对话的相关轮次保持在一起。"""
     totals = defaultdict(lambda: [0, 0])
     for i, row in enumerate(rows):
         for arm_index, arm in enumerate(('baseline', 'optimized')):
@@ -443,7 +443,7 @@ def main():
         worker(output, args.arm, args.workers)
     elif args.phase == 'run':
         from local_env import load_local_env
-        load_local_env()  # Inherit configured keys via environment, never CLI arguments or reports.
+        load_local_env()  # 通过环境变量继承已配置的密钥，避免写入命令行参数或报告。
         def launch(arm):
             subprocess.run([sys.executable, str(Path(__file__).resolve()), 'worker', '--arm', arm,
                             '--output-dir', str(output), '--workers', str(args.workers)], cwd=ROOT, env=os.environ.copy(), check=True)

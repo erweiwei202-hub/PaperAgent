@@ -1,4 +1,4 @@
-"""Core agent loop: neutral message format, multi-provider streaming."""
+"""核心代理循环使用统一的消息格式，支持多个模型提供方的流式输出。"""
 from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
@@ -29,13 +29,13 @@ __all__ = [
 
 @dataclass
 class AgentState:
-    """Mutable provider-independent state shared by coding and research modes."""
+    """编程模式和研究模式共享的可变状态，与模型提供方无关。"""
 
     messages: list[dict[str, Any]] = field(default_factory=list)
     total_input_tokens: int = 0
     total_output_tokens: int = 0
     turn_count: int = 0
-    # Traces are kept outside messages so compaction cannot remove diagnostic history.
+    # 追踪记录独立于消息保存，避免上下文压缩移除诊断历史。
     turn_traces: list[TurnTrace] = field(default_factory=list)
     semantic_state: dict[str, Any] = field(default_factory=dict)
     retrieval_state: dict[str, Any] = field(default_factory=dict)
@@ -69,6 +69,7 @@ class PermissionRequest:
     granted: bool = False
 
 
+# 接收模型的流式事件，并将工具结果加入同一轮会话，供模型继续处理。
 def run(
     user_message: str,
     state: AgentState,
@@ -80,11 +81,10 @@ def run(
     stream_fn: Callable | None = None,
     max_tool_calls: int | None = None,
 ) -> Generator[object, None, None]:
-    """Run one inherited agent turn with an optional execution-level tool scope.
+    """运行一轮代理流程，可限定本轮实际执行的工具。
 
-    ``tool_names=None`` preserves the original coding-agent behavior. When a scope
-    is supplied, only those schemas are sent to the provider and every returned
-    tool call is checked against the same immutable scope before dispatch.
+    `tool_names=None` 时沿用编程代理的工具范围。指定范围后，
+    只向提供方发送该范围内的工具声明，每次调用也按同一范围校验后再执行。
     """
     allowed_tool_names = None if tool_names is None else tuple(dict.fromkeys(tool_names))
     if allowed_tool_names is not None and any(
@@ -252,7 +252,7 @@ def run_research(
     stream_fn: Callable | None = None,
     max_tool_calls: int | None = None,
 ) -> Generator[object, None, None]:
-    """Run the inherited loop with the fixed research-domain tool allowlist."""
+    """使用固定的研究工具白名单运行一轮代理流程。"""
     return run(
         user_message,
         state,
@@ -264,7 +264,7 @@ def run_research(
 
 
 def _check_permission(tool_call: dict[str, Any], config: dict[str, Any]) -> bool:
-    """Return whether a tool is auto-approved under the inherited permission mode."""
+    """判断当前权限模式是否自动批准这次工具调用。"""
     permission_mode = config.get("permission_mode", "auto")
     if permission_mode == "accept-all":
         return True

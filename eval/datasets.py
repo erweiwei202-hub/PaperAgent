@@ -1,7 +1,7 @@
-"""Dataset schemas, validators, and legacy deterministic smoke-test generators.
+"""定义评测数据格式、校验规则和旧版确定性冒烟数据生成器。
 
-For the rebuilt paper corpus use ``python -m eval.build_research_data`` instead
-of the legacy keyword-based generators retained for fixture compatibility.
+重建论文语料的评测数据请运行 `python -m eval.build_research_data`。
+基于关键词的旧生成器用于兼容已有测试数据。
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ _MAIN_BOOL_FIELDS = (
 
 
 class DatasetValidationError(ValueError):
-    """Raised when an evaluation dataset violates its declared schema."""
+    """评测数据违反声明的格式时抛出。"""
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -209,7 +209,7 @@ _CLARIFICATION_QUERIES = (
 def build_main_dataset(
     chunks: Sequence[Mapping[str, Any]], seed: int = 42
 ) -> list[dict[str, Any]]:
-    """Build M: 30 deterministic four-turn conversations with overlapping labels."""
+    """构建 M，包含 30 段确定性的四轮对话，标签可以重叠。"""
     if not chunks:
         raise DatasetValidationError("cannot build datasets without real chunks")
     representatives = _representative_chunks(chunks)
@@ -393,7 +393,7 @@ def build_main_dataset(
 
 
 def build_intent_dataset(main: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Build I as 100 independent records, balanced across the five intents."""
+    """构建 I，包含 100 条独立记录，均衡覆盖五种意图。"""
     result: list[dict[str, Any]] = []
     for intent in INTENT_COUNTS:
         pool = [item for item in main if item["intent"] == intent]
@@ -427,7 +427,7 @@ def build_intent_dataset(main: Sequence[Mapping[str, Any]]) -> list[dict[str, An
 def build_retrieval_dataset(
     chunks: Sequence[Mapping[str, Any]], seed: int = 42
 ) -> list[dict[str, Any]]:
-    """Build R from 100 deterministically sampled real chunks."""
+    """从真实语料中确定性抽取 100 个段落，构建 R。"""
     if not chunks:
         raise DatasetValidationError("retrieval dataset requires chunks")
     rng = random.Random(seed)
@@ -645,7 +645,7 @@ def _validate_main(rows: Sequence[Mapping[str, Any]]) -> Counter[str]:
 
 
 def validate_datasets(data_dir: Path, chunks_path: Path) -> dict[str, Any]:
-    """Validate schemas, exact distributions, subset links, and corpus references."""
+    """校验数据格式、精确分布、子集关联和语料引用。"""
     chunks = load_chunks(chunks_path)
     chunk_ids = {str(item["chunk_id"]) for item in chunks}
     if len(chunk_ids) != len(chunks):

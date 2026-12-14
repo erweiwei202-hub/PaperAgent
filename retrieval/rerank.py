@@ -1,4 +1,4 @@
-"""Deterministic Cross-Encoder reranking; model errors propagate to the caller."""
+"""使用交叉编码器确定性地重排序，模型错误交由调用方处理。"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def passage_with_context(chunk: dict) -> str:
 
 
 def blend_ranks(initial, ranked, retrieval_weight=0.5):
-    """Combine one-based ranks. Break equal scores by chunk ID."""
+    """合并从 1 开始的排名，并以段落标识符决定同分顺序。"""
     positions = {cid: rank for rank, cid in enumerate(initial, 1)}
     scores = [(cid, (1 - retrieval_weight) / (5 + rank) + retrieval_weight / (5 + positions[cid]))
               for rank, cid in enumerate(ranked, 1)]

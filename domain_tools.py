@@ -1,4 +1,4 @@
-"""Research-domain ToolDefs; only search/retrieve are exposed to conversations."""
+"""定义论文研究工具，对话可调用检索论文和读取原文段落两个工具。"""
 from __future__ import annotations
 
 import json

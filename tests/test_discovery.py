@@ -1,4 +1,4 @@
-"""Catalogue searches must cover other papers even when one paper dominates chunks."""
+"""即使某篇论文占据大部分检索段落，目录检索也应覆盖其他论文。"""
 import json
 
 import pytest
@@ -44,7 +44,7 @@ def test_discovery_excludes_paper_before_model_selection_and_returns_real_titles
     assert 'Cedar-RAG' in result.answer
     catalogue = result.trace.stages[2].output
     assert {p['paper_id'] for p in catalogue} == {'cedar', 'orchid'}
-    assert len(catalogue) == 2  # 50 excluded chunks cannot crowd out other papers.
+    assert len(catalogue) == 2  # 排除的 50 个段落不能挤掉其他论文。
     assert model.values['Generate'] and model.values['Grounding']
 
 

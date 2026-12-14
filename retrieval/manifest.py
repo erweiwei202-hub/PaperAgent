@@ -1,4 +1,4 @@
-"""Index versioning, corpus fingerprints, and rebuild checks."""
+"""管理索引版本和语料指纹，并检查是否需要重建。"""
 from __future__ import annotations
 
 import hashlib
@@ -59,7 +59,7 @@ def load_manifest(path: Path, expected_version: int | None = None) -> dict:
 
 
 def validate_dense_config(manifest: dict, config: RetrievalConfig) -> None:
-    """Reject vectors produced by a different embedding space or seed."""
+    """拒绝来自不同向量空间或使用不同随机种子生成的向量。"""
     expected = {
         "dense_model": config.dense_model,
         "random_seed": config.random_seed,
@@ -74,6 +74,7 @@ def validate_dense_config(manifest: dict, config: RetrievalConfig) -> None:
         raise IndexVersionError("embedding model revision changed; rebuild the index")
 
 
+# 检查检索文件、清单和当前配置是否一致，并报告索引能否使用。
 def index_status(config: RetrievalConfig) -> dict:
     required = {
         "chunks": config.chunks_path,

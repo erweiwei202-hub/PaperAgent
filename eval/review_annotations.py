@@ -1,4 +1,4 @@
-"""Export and validate a human-review package for evaluation annotations."""
+"""导出并校验评测标注的人工审阅包。"""
 
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ CORRECTABLE_FIELDS = frozenset(
 
 
 class ReviewValidationError(ValueError):
-    """Raised when a review package is incomplete, stale, or malformed."""
+    """审阅包不完整、过期或格式错误时抛出。"""
 
 
 def _canonical_json(value: Any) -> str:
@@ -173,7 +173,7 @@ def _machine_row(
 def build_review_rows(
     datasets: Mapping[str, Sequence[Mapping[str, Any]]],
 ) -> list[dict[str, str]]:
-    """Create deterministic rows for the 375 independent review cases."""
+    """以固定顺序生成 375 条独立审阅样本。"""
     missing = set(DATASET_NAMES) - set(datasets)
     if missing:
         raise ReviewValidationError(f"missing datasets: {sorted(missing)}")
@@ -208,7 +208,7 @@ def build_evidence_rows(
     review_rows: Sequence[Mapping[str, str]],
     chunks: Sequence[Mapping[str, Any]],
 ) -> list[dict[str, str]]:
-    """Create a deduplicated catalog for every ground-truth chunk under review."""
+    """为待审阅的标准段落生成去重目录。"""
     chunks_by_id = {str(chunk["chunk_id"]): chunk for chunk in chunks}
     if len(chunks_by_id) != len(chunks):
         raise ReviewValidationError("corpus chunk IDs are not unique")
@@ -299,7 +299,7 @@ def export_review_package(
     *,
     force: bool = False,
 ) -> dict[str, Any]:
-    """Export review CSVs after strict source validation."""
+    """严格校验来源后导出审阅 CSV。"""
     validate_datasets(data_dir, chunks_path)
     output_dir = Path(output_dir)
     paths = {
@@ -367,7 +367,7 @@ def validate_review_rows(
     *,
     require_complete: bool = False,
 ) -> dict[str, Any]:
-    """Validate immutable source columns and human decision fields."""
+    """校验不可修改的来源列和人工判定字段。"""
     expected_by_key = {(row["dataset"], row["record_id"]): row for row in expected}
     actual_by_key = {(row["dataset"], row["record_id"]): row for row in actual}
     if len(actual_by_key) != len(actual):
@@ -447,7 +447,7 @@ def check_review_package(
     *,
     require_complete: bool = False,
 ) -> dict[str, Any]:
-    """Check review progress and reject stale or edited machine-owned data."""
+    """检查审阅进度，拒绝过期或被改动的机器生成字段。"""
     validate_datasets(data_dir, chunks_path)
     datasets = {
         name: read_jsonl(Path(data_dir) / f"{name}.jsonl") for name in DATASET_NAMES

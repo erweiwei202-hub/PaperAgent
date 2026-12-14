@@ -1,4 +1,4 @@
-"""Archive reproducible experiment inputs/results, excluding credentials and model caches."""
+"""归档可复现的实验输入和结果，排除密钥和模型缓存。"""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def main():
                 ):
                     continue
                 archive.add(path, arcname=str(path), recursive=False)
-        # Keep the implementation that generated these results alongside the data.
+        # 将生成实验结果时使用的实现与数据一并归档。
         for directory in [
             Path("."),
             Path("retrieval"),

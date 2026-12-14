@@ -1,4 +1,4 @@
-"""Small JSON-schema subset used to validate ToolDef arguments without a new dependency."""
+"""使用轻量的 JSON Schema 子集校验工具参数，无需额外依赖。"""
 from __future__ import annotations
 
 from typing import Any

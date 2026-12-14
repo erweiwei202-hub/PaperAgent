@@ -1,4 +1,4 @@
-"""Load local research papers from the formats used by this project."""
+"""读取本项目支持的本地论文格式。"""
 from __future__ import annotations
 
 import hashlib
@@ -84,7 +84,7 @@ def _document_from_record(record: dict, source: Path, suffix: str = "") -> dict:
 
 
 def load_local_corpus(source: Path) -> CorpusLoadReport:
-    """Load a file or directory, retaining parse failures in a structured report."""
+    """载入单文件或目录，并以结构化报告保存解析失败详情。"""
     source = Path(source).expanduser().resolve()
     report = CorpusLoadReport()
     if not source.exists():
@@ -107,7 +107,7 @@ def load_local_corpus(source: Path) -> CorpusLoadReport:
                 raw = _pdf_text(path) if path.suffix.lower() == ".pdf" else path.read_text(encoding="utf-8")
                 title = _markdown_title(raw, path.stem) if path.suffix.lower() == ".md" else path.stem
                 documents = [_document_from_record({"title": title, "text": raw}, path)]
-        except Exception as exc:  # noqa: BLE001 - one bad paper must not abort a batch
+        except Exception as exc:  # noqa: BLE001 - 单篇论文解析失败时继续处理同批次其他文件
             report.errors.append({"source": str(path), "error": f"{type(exc).__name__}: {exc}"})
             continue
         for document in documents:

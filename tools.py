@@ -1,4 +1,4 @@
-"""Tool definitions and implementations for nano claude."""
+"""nano claude 的内置工具声明和实现。"""
 import os
 import re
 import glob as _glob
@@ -10,7 +10,7 @@ from typing import Callable, Optional
 from tool_registry import ToolDef, register_tool
 from tool_registry import execute_tool as _registry_execute
 
-# ── Tool JSON schemas (sent to Claude API) ─────────────────────────────────
+# ── 发给模型 API 的工具参数声明 ───────────────────────────────────────────
 
 TOOL_SCHEMAS = [
     {
@@ -174,7 +174,7 @@ TOOL_SCHEMAS = [
     },
 ]
 
-# ── Safe bash commands (never ask permission) ───────────────────────────────
+# ── 可自动批准的 Bash 命令 ─────────────────────────────────────────────────
 
 _SAFE_PREFIXES = (
     "ls", "cat", "head", "tail", "wc", "pwd", "echo", "printf", "date",
@@ -194,7 +194,7 @@ def _is_safe_bash(cmd: str) -> bool:
     return any(c.startswith(p) for p in _SAFE_PREFIXES)
 
 
-# ── Diff helpers ──────────────────────────────────────────────────────────
+# ── 文件差异辅助函数 ──────────────────────────────────────────────────────
 # diff辅助函数，当工具修改文件后生成对比文本
 def generate_unified_diff(old, new, filename, context_lines=3):
     old_lines = old.splitlines(keepends=True)  # 保留每行末尾换行符
@@ -216,7 +216,7 @@ def maybe_truncate_diff(diff_text, max_lines=80):
     return "\n".join(shown) + f"\n\n[... {remaining} more lines ...]"
 
 
-# ── Tool implementations ───────────────────────────────────────────────────
+# ── 工具实现 ─────────────────────────────────────────────────────────────
 
 def _read(file_path: str, limit: int = None, offset: int = None) -> str:
     p = Path(file_path)
@@ -425,7 +425,7 @@ def _retrieve_chunk_tool(params: dict, config: dict) -> str:
     return f"paper={result['title']} section={result['section']}\n{result['text']}"
 
 
-# ── Dispatcher (backward-compatible wrapper) ──────────────────────────────
+# ── 兼容原有调用方的工具分派入口 ───────────────────────────────────────────
 
 def execute_tool(
     name: str,
@@ -433,20 +433,17 @@ def execute_tool(
     permission_mode: str = "auto",
     ask_permission: Optional[Callable[[str], bool]] = None,
 ) -> str:
-    """Dispatch tool execution; ask permission for write/destructive ops.
-
-    Permission checking is done here, then delegation goes to the registry.
-    """
+    """按当前权限模式处理写入或其他可能修改状态的操作，再委托注册表执行工具。"""
 
     def _check(desc: str) -> bool:
-        """Return True if action is allowed."""
+        """返回是否允许执行这次操作。"""
         if permission_mode == "accept-all":
             return True
         if ask_permission:
             return ask_permission(desc)
-        return True  # headless: allow everything
+        return True  # 非交互模式下自动批准。
 
-    # --- permission gate (same logic as before) ---
+    # 按原有逻辑检查权限。
     if name == "Write":
         if not _check(f"Write to {inputs['file_path']}"):
             return "Denied: user rejected write operation"
@@ -462,10 +459,10 @@ def execute_tool(
     return _registry_execute(name, inputs, {})
 
 
-# ── Register built-in tools with the plugin registry ─────────────────────
+# ── 向插件注册表登记内置工具 ───────────────────────────────────────────────
 
 def _register_builtins() -> None:
-    """Register all built-in tools into the central registry."""
+    """在中央注册表登记所有内置工具。"""
     # 按name查schema，而不是像早期版本那样写死TOOL_SCHEMAS[0]/[1]/...这类位置下标——
     # Phase 0清理过一次因为在TOOL_SCHEMAS列表中间插入了新条目、把后面所有下标顶歪导致
     # import直接崩溃的bug，根源就是这种"表的顺序和下标一一对应"的脆弱写法。这里用一个
@@ -562,6 +559,6 @@ def _register_builtins() -> None:
 
 _register_builtins()
 
-# Domain tools overwrite the legacy wrappers with validated, stable JSON outputs.
+# 用已校验参数且输出稳定 JSON 的领域工具覆盖旧版封装。
 from domain_tools import register_domain_tools
 register_domain_tools()

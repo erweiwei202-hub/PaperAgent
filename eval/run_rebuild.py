@@ -1,7 +1,7 @@
-"""Resumable real-model experiments for the frozen 20-paper corpus.
+"""针对固定的 20 篇论文运行可恢复的真实模型实验。
 
-Independent dialogues run concurrently; turns within a dialogue remain ordered.
-Only public paper excerpts and test questions are sent to the selected provider.
+不同对话可以并发，同一对话内按轮次执行。发送给模型提供方的
+内容仅包含公开论文摘录和测试问题。
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ MODEL_CONFIG = {
 
 
 class CachedClient(NativeProviderClient):
-    """Persist successful stage calls so interruptions do not repeat paid work."""
+    """保存成功的阶段调用，中断恢复时可复用付费结果。"""
 
     def __init__(self, directory):
         super().__init__(MODEL_CONFIG)
@@ -74,7 +74,7 @@ class CachedClient(NativeProviderClient):
 
 
 class CachedSearcher:
-    """Serialize CPU model inference and reuse identical retrieval requests."""
+    """串行执行 CPU 模型推理，并复用相同的检索请求。"""
 
     def __init__(self, config):
         self.base = HybridSearcher(config)
@@ -107,7 +107,7 @@ class CachedSearcher:
 
 
 class FirstPassRemoval:
-    """Controlled retry probe: hide the gold paper only in the first retrieval."""
+    """控制重试测试：仅在首次检索中隐藏标准答案所用的论文。"""
 
     def __init__(self, searcher, excluded):
         self.searcher = searcher
@@ -139,7 +139,7 @@ class NoReflection:
 
 
 class ComponentGuard:
-    """Hold routing fixed when isolating retrieval and reflection effects."""
+    """固定路由，单独测量检索与证据判断的影响。"""
 
     def run(self, user_message, memory, history=()):
         return {
@@ -366,14 +366,14 @@ def main():
             predictions.extend(future.result())
             if index % 10 == 0 or index == len(units):
                 print(f"{args.suite}: {index}/{len(units)} units", flush=True)
-    # Include completed suites when invoked separately, retaining one row per task/mode/id.
+    # 分开执行评测组时也合并既有结果，每组任务、模式和样本 ID 只保留一条记录。
     all_rows = []
     for path in sorted((args.output_dir / "checkpoints").glob("*.json")):
         checkpoint = json.loads(path.read_text())
         if isinstance(checkpoint, dict) and checkpoint.get("experiment_id") == experiment_id:
             all_rows.extend(checkpoint["predictions"])
     summary = summarize_predictions(all_rows)
-    # Report requested-sample accuracy as well, so parse/API failures cannot inflate results.
+    # 同时按全部请求样本报告准确率，避免解析或 API 失败抬高分数。
     for metrics in summary.values():
         if isinstance(metrics, dict) and metrics.get("accuracy") is not None:
             requested = sum(metrics.get("status_counts", {}).values())

@@ -1,4 +1,4 @@
-"""Pooled relevance annotation and paired reranking ablations on frozen R100 inputs."""
+"""在固定的 R100 输入上汇集相关性标注，并对重排序做配对消融实验。"""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ def save(path, value):
 
 
 class JudgeBudget:
-    """Reserve the maximum call cost before dispatch, including concurrent repairs."""
+    """发起调用前预留最高可能开销，计入并发的修复请求。"""
 
     def __init__(self, directory, limit):
         self.directory = directory
@@ -33,7 +33,7 @@ class JudgeBudget:
         self.spent = sum(json.loads(p.read_text())['yuan'] for p in directory.glob('*.json'))
 
     def complete(self, client, send, stage, prompt):
-        # UTF-8 bytes bound token count, with room for the short system prompt and framing.
+        # 以 UTF-8 字节数估计 Token 上界，并为简短系统提示和消息封装预留空间。
         reserve = ((len(prompt.encode()) + 1024) * 9 + client.config['max_tokens'] * 27) / 1e6
         path = self.directory / f'{uuid.uuid4().hex}.json'
         with self.lock:
@@ -145,8 +145,8 @@ def main():
             path = args.output_dir / 'labels' / (row['id'] + '.json')
             if path.exists():
                 return
-            # Pool every channel's candidates, including the original annotated passage.
-            # Sort by identity, never expose rank, retrieval method or gold labels.
+            # 汇集各检索渠道的候选，包括原先标注的段落。
+            # 按标识符排序，隐藏原排名、检索方法和标准标签。
             ids = sorted(set(row['rerank_scores']) | set(row['gold']))
             combined, calls = {}, []
             for offset in range(0, len(ids), 8):
@@ -221,7 +221,7 @@ def main():
                                    for metric in cases[0]['metrics'][mode]} for mode in cases[0]['metrics']}
         dev = groups['development']
         selected = max(dev, key=lambda mode: (dev[mode]['ndcg@5'], dev[mode]['original_hit@5'], mode == 'original_body'))
-        # Hold the chosen reranking recipe constant to isolate candidate-generation effects.
+        # 固定重排序方案，以单独检验候选生成策略的影响。
         mode, _, weight = selected.partition('+fusion')
         controls = {}
         for case, row in zip(cases, rows):

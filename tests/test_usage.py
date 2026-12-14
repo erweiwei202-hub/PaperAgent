@@ -1,4 +1,4 @@
-"""Meter provider-reported tokens without confusing calls, history and estimates."""
+"""统计提供方返回的 Token 数，区分各次调用、历史和估算值。"""
 
 import json
 import sys
@@ -32,7 +32,7 @@ def test_repair_calls_count_once_and_turn_totals_do_not_accumulate_twice(monkeyp
     for _ in range(2):
         usage = pipeline.run('RAG 是什么？', state).usage
         assert (usage['input_tokens'], usage['output_tokens'], usage['total_tokens']) == (1000, 100, 1100)
-        assert usage['peak_input_tokens'] == 400  # A context length is not all calls summed.
+        assert usage['peak_input_tokens'] == 400  # 上下文长度按单次调用记录，避免把所有调用累计在一起。
         assert usage['call_count'] == usage['reported_calls'] == 4
         assert [call['stage'] for call in usage['calls']] == ['Guardrails', 'NLU', 'NLU', 'Generate']
         assert not usage['peak_input_estimated']
@@ -153,7 +153,7 @@ def test_web_metrics_survive_restart_and_session_isolation(monkeypatch, tmp_path
         assert metrics['usage']['call_count'] == 6
         assert metrics['usage']['untracked_turns'] == 0
         assert metrics['context']['recent_messages'] == 4
-        assert 'RAG' not in json.dumps(metrics)  # Numbers only, no private prompt text.
+        assert 'RAG' not in json.dumps(metrics)  # 只记录数值，排除私有提示词正文。
         other = client.post('/api/sessions').json()['id']
         assert client.get(f'/api/sessions/{other}').json()['metrics']['usage']['total_tokens'] == 0
     with TestClient(app(), headers=WEB_HEADERS) as client:

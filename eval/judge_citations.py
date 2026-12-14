@@ -1,4 +1,4 @@
-"""Supplement structural citation checks with an explicitly model-based support audit."""
+"""用模型评估证据是否支持主张，补充引用结构检查。"""
 
 from __future__ import annotations
 
@@ -59,13 +59,13 @@ def main():
     )
     args = parser.parse_args()
     load_local_env()
-    # E2E may finish before the other ablations; use completed dialogue checkpoints.
+    # 端到端评测可能先于其他消融实验完成，读取已完成的对话检查点。
     checkpoint_dir = args.output_dir / "checkpoints"
     if checkpoint_dir.exists():
         source = []
         for path in sorted(checkpoint_dir.glob("dialogue-compressed-*.json")):
             checkpoint = json.loads(path.read_text())
-            # Historical published runs used bare lists; new runs carry identity metadata.
+            # 早期公开结果直接保存列表，新结果还包含运行标识信息。
             source.extend(checkpoint["predictions"] if isinstance(checkpoint, dict) else checkpoint)
     else:
         source = read_jsonl(args.output_dir / "per_sample.jsonl")

@@ -1,4 +1,4 @@
-"""Build source-checked 16-turn dialogues without making model annotation claims."""
+"""构建来源可核查的 16 轮对话，不将结果标作模型标注。"""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def build(root: Path = PROJECT_ROOT) -> list[dict]:
         primary = banks[paper][question]
         other_paper, other_question = ANCHORS[(index + 1) % len(ANCHORS)]
         secondary = banks[other_paper][other_question]
-        # Distractors use distinct papers/chunks and never repeat either anchor.
+        # 干扰项使用不同的论文或段落，并避开两个锚点。
         distractors = [
             values[j]
             for name, values in banks.items()

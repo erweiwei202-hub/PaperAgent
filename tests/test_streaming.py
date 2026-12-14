@@ -1,4 +1,4 @@
-"""Exercise live delivery, reconnection and task progress with synthetic model output."""
+"""用合成模型输出测试实时传输、重连和任务进度。"""
 
 import asyncio
 import json
@@ -64,7 +64,7 @@ def test_sse_reconnect_gets_current_answer_without_replaying_tokens():
         events = job_events(request, live, lambda: {'status': 'completed'})
         first = await anext(events)
         assert 'event: snapshot' in first and '第一段' in first
-        await events.aclose()  # Disconnecting a browser does not stop the job.
+        await events.aclose()  # 浏览器断开连接后，后台任务仍会继续。
         live.publish({'type': 'answer_delta', 'text': '第二段'})
         reconnected = job_events(request, live, lambda: {'status': 'completed'})
         snapshot = await anext(reconnected)

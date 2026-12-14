@@ -1,4 +1,4 @@
-"""In-memory snapshots for active jobs; reconnecting clients receive the latest state."""
+"""为执行中的任务保留内存快照，客户端重连后可以收到最新状态。"""
 
 import asyncio
 import json
@@ -18,6 +18,7 @@ class LiveJob:
         self._progress = []
         self._finished = False
 
+    # 在锁内合并回答和进度事件，用递增版本号标记客户端需要同步的新快照。
     def publish(self, event):
         with self._lock:
             kind = event["type"]
@@ -50,7 +51,7 @@ class LiveJob:
             text = self._answer
             value = {"revision": self._revision, "acknowledgement": self._acknowledgement,
                      "progress": list(self._progress), "finished": self._finished}
-        # Render at delivery time, outside the lock, rather than once per model token.
+        # 发送时在锁外渲染，避免每收到一个模型 Token 就重新渲染。
         value["answer_html"] = streaming_answer_html(text)
         return value
 
@@ -59,6 +60,7 @@ def sse(event, data):
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+# 通过 SSE 发送最新快照。任务结束后从持久化存储读取最终结果。
 async def job_events(request, live, final_job):
     revision, last_sent = -1, monotonic()
     while not await request.is_disconnected():

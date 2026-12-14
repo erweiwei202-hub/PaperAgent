@@ -1,8 +1,8 @@
-"""Reported API consumption and approximate input sizes are kept separate."""
+"""分别统计 API 返回的实际用量和输入大小估算值。"""
 
 
 def estimate_text_tokens(text: str) -> int:
-    """Use the memory budget's ASCII/Unicode heuristic, not a model tokenizer."""
+    """使用记忆预算的 ASCII/Unicode 估算规则计算 Token 数。"""
     ascii_chars = sum(ord(char) < 128 for char in text)
     return (ascii_chars + 3) // 4 + len(text) - ascii_chars
 

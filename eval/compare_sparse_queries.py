@@ -1,4 +1,4 @@
-"""Paired R100 evaluation of original vs English BM25 queries (no answer generation)."""
+"""在 R100 上配对比较原始查询和英文 BM25 查询，不生成回答。"""
 from __future__ import annotations
 
 import argparse
@@ -65,7 +65,7 @@ def main():
             return {**row, 'sparse_query_en': query_en, 'status': 'ok',
                     'translation_input_tokens': client.input_tokens,
                     'translation_output_tokens': client.output_tokens}
-        except Exception as exc:  # noqa: BLE001 - persist per-query failures without hiding them
+        except Exception as exc:  # noqa: BLE001 - 持久化每条查询的失败详情
             return {**row, 'status': 'failed', 'error': f'{type(exc).__name__}: {exc}'}
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -100,7 +100,7 @@ def main():
                 for mode, candidates in [('dense', dense), ('hybrid_original', original), ('hybrid_en', english)]:
                     ranked[mode + '_rerank'] = [h['chunk_id'] for h in searcher.rerank_candidates(q, candidates, 20)]
                 result['rankings'] = ranked
-            except Exception as exc:  # noqa: BLE001 - persist per-query failures without hiding them
+            except Exception as exc:  # noqa: BLE001 - 持久化每条查询的失败详情
                 result.update(status='failed', error=f'{type(exc).__name__}: {exc}')
             if result['status'] == 'ok':
                 pending = path.with_suffix('.tmp')

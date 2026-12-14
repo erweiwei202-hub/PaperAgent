@@ -1,4 +1,4 @@
-"""Stage-specific views of memory; stored facts and dialogue remain unchanged."""
+"""为各阶段整理所需的记忆视图，保留已存储的事实和对话。"""
 
 from collections.abc import Mapping, Sequence
 import json
@@ -9,28 +9,28 @@ from pipeline.citations import CITATION_PATTERN
 
 
 def prompt_json(value: Any) -> str:
-    """Serialize model data without whitespace outside strings; preserve every value."""
+    """紧凑序列化模型数据，去掉字符串以外的空白并保留各字段值。"""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def scope_memory(memory: Mapping[str, Any]) -> dict[str, Any]:
-    """Topic routing needs entities and constraints, not the full claim archive."""
+    """主题路由只需要相关实体和约束，无需发送完整主张历史。"""
     active = memory.get("active", {})
     return {key: value for key, value in active.items() if key != "citations"}
 
 
 def _without_citations(text: str) -> str:
-    # Only remove citation markup and whitespace. Preserve numbers, negation,
-    # qualifiers and punctuation so different statements cannot collapse together.
+    # 只移除引用标记和空白，保留数字、否定、限定词和标点，
+    # 避免将不同表述误判为同一句话。
     text = CITATION_PATTERN.sub("", text)
     return re.sub(r"\s+", "", re.sub(r"\[\d+\]", "", text))
 
 
 def nlu_memory(memory: Mapping[str, Any], history: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Refer to verbatim recent claims instead of sending their text twice.
+    """引用近期回答中逐字相同的主张，避免重复发送文本。
 
-    Keep provenance on each reference. Older facts and summaries still carry their
-    complete text, including when a similarly worded claim belongs to another paper.
+    每条引用保留来源。旧事实和摘要仍发送完整文本，包括其他论文中
+    表述相近的主张。
     """
     titles = {p["paper_id"]: p["title"] for p in memory.get("active", {}).get("papers", [])}
     messages = [(i, str(m.get("content", ""))) for i, m in enumerate(history)
@@ -46,8 +46,8 @@ def nlu_memory(memory: Mapping[str, Any], history: Sequence[Mapping[str, Any]]) 
             text = _without_citations(fact["text"])
             papers = fact.get("source_paper_ids", [])
             for index, content in reversed(messages):
-                # A paper's title or raw citation must be present in this answer,
-                # not merely somewhere else in the conversation.
+                # 在本轮回答中核对论文标题或原始引用，
+                # 避免仅凭对话其他位置出现过的来源建立关联。
                 attributed = papers and all(
                     (titles.get(paper) and titles[paper] in content)
                     or any(p == paper for p, _ in CITATION_PATTERN.findall(content))
@@ -66,11 +66,10 @@ def question_context(user_message: str, history: Sequence[Mapping[str, Any]], *,
                      nlu: Mapping[str, Any] | None = None,
                      memory: Mapping[str, Any] | None = None,
                      paper_titles: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Route downstream context using NLU's independent/follow-up contract.
+    """按意图阶段判定的独立提问或追问选择后续上下文。
 
-    Independent questions need no old dialogue. Follow-ups retain the recent
-    window and recall older claims about the resolved papers, not the entire archive.
-    These claims identify what was said; retrieved passages still establish support.
+    独立提问省略旧对话。追问保留近期窗口，并召回相关论文的旧主张。
+    这些主张用于辨认上文讨论内容，是否有依据仍由检索到的段落决定。
     """
     intent = (nlu or {}).get("intent")
     context = {"user_message": user_message,

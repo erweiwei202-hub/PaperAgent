@@ -1,4 +1,4 @@
-"""Configuration shared by corpus building and online retrieval."""
+"""供语料索引构建与问答时检索共用的配置。"""
 from __future__ import annotations
 
 import os
@@ -13,7 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 @dataclass(frozen=True)
 class RetrievalConfig:
-    """Serializable retrieval settings with portable, project-relative defaults."""
+    """可序列化的检索参数，默认路径相对于项目目录。"""
 
     corpus_dir: Path = PROJECT_ROOT / "corpus"
     source_dir: Path | None = None
@@ -29,10 +29,10 @@ class RetrievalConfig:
     random_seed: int = 42
     dense_top_k: int = 20
     sparse_top_k: int = 20
-    # With 20 hits per channel, k=60 lets any shared tail hit outrank a
-    # single-channel first hit. Preserve head-rank differences during fusion.
+    # 每路取 20 条时，k=60 会让两路都靠后的命中超过仅一路的首位结果。
+    # 融合时需要保留靠前结果之间的排名差异。
     rrf_k: int = 5
-    # Keep both channels' candidates until the cross-encoder has scored them.
+    # 保留两路候选，直到交叉编码器打分完成。
     rerank_top_n: int = 40
     result_top_k: int = 5
     max_second_retrievals: int = 1

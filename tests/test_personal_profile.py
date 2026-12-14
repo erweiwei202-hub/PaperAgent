@@ -1,4 +1,4 @@
-"""Synthetic workspace tests. No user history, provider credentials or network retrieval."""
+"""用合成工作区测试个人档案，无需用户历史、模型密钥或联网检索。"""
 import json
 import sqlite3
 import sys

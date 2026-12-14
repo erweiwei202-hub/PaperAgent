@@ -1,4 +1,4 @@
-"""Phase 3 tests for Agent state, tool scoping, permissions, and tracing."""
+"""测试第三阶段的代理状态、工具范围、权限和追踪记录。"""
 from __future__ import annotations
 
 import pytest

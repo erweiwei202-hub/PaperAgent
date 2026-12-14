@@ -1,4 +1,4 @@
-"""Build paper chunks and FAISS/BM25 indexes: python -m corpus.build_index."""
+"""构建论文分块和 FAISS、BM25 索引。运行 `python -m corpus.build_index`。"""
 
 from corpus.indexing import main
 

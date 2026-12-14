@@ -1,4 +1,4 @@
-"""Evidence-backed domain memory, separate from generic message compaction."""
+"""以论文证据为依据维护研究记忆，独立于通用消息压缩。"""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def _valid_evidence(evidence: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
 
 @dataclass
 class ResearchMemory:
-    """Structured research memory with evidence-only writes and bounded compression."""
+    """结构化研究记忆只写入有证据的信息，并按预算压缩。"""
 
     mode: str = "compressed"
     confirmed_papers: list[dict[str, Any]] = field(default_factory=list)
@@ -121,6 +121,7 @@ class ResearchMemory:
                 if not isinstance(sources, list) or not all(isinstance(item, str) for item in sources):
                     raise TypeError(f"{name} must be a list of strings")
 
+    # 恢复存档中的研究记忆，并迁移仍在使用的旧版字段。
     @classmethod
     def from_dict(
         cls,
@@ -144,7 +145,7 @@ class ResearchMemory:
                 payload[name] = active.get(key, [])
             payload["verified_facts"] = payload.pop("facts", [])
         elif isinstance(payload.get("verified_facts"), list):
-            # Old excerpts are not audited answer claims. Preserve their provenance.
+            # 保留旧摘录的来源，并继续将其标为未经审核的摘录。
             payload["verified_facts"] = [
                 {"id": "legacy-" + hashlib.sha256(_marker(item).encode()).hexdigest()[:16],
                  "text": item.get("excerpt", ""), "kind": "legacy_excerpt",
@@ -175,7 +176,7 @@ class ResearchMemory:
         )
 
     def _protected_fact_indexes(self) -> set[int]:
-        """Protect recent writes and facts supporting the current cited chunks."""
+        """保护近期写入的事实和支持当前引用段落的事实。"""
         recent = set(range(max(0, len(self.verified_facts) - self.recent_fact_limit),
                            len(self.verified_facts)))
         current = set(self.citations)
@@ -185,7 +186,7 @@ class ResearchMemory:
         }
 
     def _enforce_hard_limit(self) -> dict[str, int]:
-        """Emergency storage cap, separate from normal token-budget compaction."""
+        """应用紧急存储上限，与常规 Token 预算压缩分开执行。"""
         dropped: dict[str, int] = {}
         for name in (*_LIST_FIELDS, "summary"):
             values = getattr(self, name)
@@ -216,7 +217,7 @@ class ResearchMemory:
         generated: Mapping[str, Any] | None = None,
         turn_number: int | None = None,
     ) -> None:
-        """Update from traceable NLU values and evidence actually cited by generation."""
+        """根据可追溯的意图信息和回答实际引用的证据更新记忆。"""
         if self.mode == "off":
             return
         if not isinstance(nlu, Mapping):
@@ -248,12 +249,12 @@ class ResearchMemory:
         source = _normalize(
             json.dumps(source_payload, ensure_ascii=False, sort_keys=True, default=str)
         )
-        # Reuse the existing intent classifier to reset focus on a new task.
-        # Historical claims remain available in facts, independently of active.
+        # 复用已有的意图分类，在新任务开始时重置当前关注点。
+        # 历史主张继续保存在 facts 中，独立于当前关注点 active。
         if nlu.get("intent") == "new_search":
             for name in _ACTIVE_FIELDS:
                 setattr(self, name, [])
-        # On follow-ups, omitted fields preserve the preceding focus.
+        # 追问未提供的字段沿用上一轮的关注点。
         for name, key in (("entities", "resolved_references"),
                           ("constraints", "constraints"),
                           ("comparison_targets", "comparison_targets")):
@@ -284,7 +285,7 @@ class ResearchMemory:
         self, generated: Mapping[str, Any], evidence: Mapping[str, Mapping[str, Any]],
         citations: Sequence[str], turn: int,
     ) -> None:
-        """Reuse the generation audit; never turn arbitrary evidence prefixes into facts."""
+        """复用生成阶段的审核结果，仅将通过审核的主张写入为事实。"""
         audit = generated.get("grounding_validation", {})
         if not isinstance(audit, Mapping) or audit.get("valid") is not True:
             return
@@ -321,10 +322,10 @@ class ResearchMemory:
                 })
 
     def _deduplicate(self) -> None:
-        """Remove exact duplicates without merging different claims or sources."""
+        """删除完全重复的条目，保留不同主张或来源的独立记录。"""
         for name in (*_LIST_FIELDS, "summary"):
             if name != "verified_facts":
-                # Keep the latest occurrence, retaining recency ordering.
+                # 保留最后一次出现的条目，维持按近期程度排列的顺序。
                 setattr(self, name, list(reversed(_unique(list(reversed(getattr(self, name)))))))
         facts: dict[str, dict[str, Any]] = {}
         for fact in self.verified_facts:
@@ -345,7 +346,7 @@ class ResearchMemory:
         self.verified_facts = list(facts.values())
 
     def maybe_compress(self) -> bool:
-        """Run rules only over budget; always enforce the emergency storage cap."""
+        """超出预算时执行规则压缩，每次都应用紧急存储上限。"""
         if self.mode == "off":
             return False
         run_rules = (self.mode == "compressed"
@@ -353,7 +354,7 @@ class ResearchMemory:
         return self._apply_rules(run_rules=run_rules)
 
     def compress(self) -> bool:
-        """Explicit rule pass. Unique old facts are reserved for semantic compression."""
+        """显式运行规则压缩，互不重复的旧事实留给语义压缩。"""
         if self.mode != "compressed":
             return False
         return self._apply_rules(run_rules=True)
@@ -366,7 +367,7 @@ class ResearchMemory:
         dropped = self._enforce_hard_limit()
         after = self.estimated_tokens()
         changed = self.context() != original
-        # Only real content reduction counts, never threshold crossings or no-ops.
+        # 只有内容确实减少才算压缩，单纯跨过阈值或空操作均不计入。
         if changed:
             self.compressed = True
             self.compression_count += 1
@@ -381,7 +382,7 @@ class ResearchMemory:
         return changed
 
     def semantic_candidates(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Return only sourced, audited history; legacy excerpts cannot be upgraded."""
+        """只返回有来源且经过审核的历史，旧摘录仍保留原有身份。"""
         protected = self._protected_fact_indexes()
 
         def sourced(item: Mapping[str, Any]) -> bool:
@@ -404,7 +405,7 @@ class ResearchMemory:
         return facts, summaries
 
     def budget_status(self) -> dict[str, Any]:
-        """Expose a pending semantic step without claiming the budget was met."""
+        """标记语义压缩待执行，预算仍需重新检查。"""
         tokens = self.estimated_tokens()
         over = tokens > self.compression_token_threshold
         protected = self._protected_fact_indexes() if self.mode != "off" else set()
@@ -432,8 +433,8 @@ class ResearchMemory:
         }
 
     def to_dict(self) -> dict[str, Any]:
-        # Legacy Python attribute names remain for caller compatibility; the wire
-        # format has one authoritative representation, shared by prompts and saves.
+        # 保留旧 Python 属性名以兼容调用方。
+        # 提示词和存档共享唯一的序列化格式。
         value = asdict(self)
         active = {key: value.pop(name) for name, key in _ACTIVE_FIELDS.items()}
         facts = value.pop("verified_facts")
@@ -441,7 +442,7 @@ class ResearchMemory:
                 "budget": self.budget_status()}
 
     def context(self) -> dict[str, Any]:
-        """Prompt content only; lifecycle metadata stays in the saved memory/trace."""
+        """返回提示词需要的内容，生命周期信息留在存档和追踪记录中。"""
         if self.mode == "off":
             return {}
         active = {key: getattr(self, name) for name, key in _ACTIVE_FIELDS.items()}
@@ -454,7 +455,7 @@ class ResearchMemory:
         return deepcopy({"active": active, "facts": facts, "summary": summaries})
 
     def estimated_tokens(self) -> int:
-        """Estimate the full stored context for budgeting, before stage projections."""
+        """在为各阶段裁剪上下文前，估算完整存储内容的 Token 数。"""
         if self.mode == "off":
             return 0
         serialized = json.dumps(

@@ -1,7 +1,7 @@
-"""Tune RRF on development papers, then compare retrieval on disjoint papers.
+"""在开发集论文上调节 RRF，再用互不重叠的论文比较检索效果。
 
-Reuse a completed compare_sparse_queries run to freeze English queries. No LLM
-calls are made. Dense and sparse retrieval and cross-encoder scoring run locally.
+复用已完成的稀疏查询对比结果以固定英文查询。向量检索、关键词检索
+和交叉编码器打分均在本地运行，无需调用大语言模型。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ RRF_CANDIDATES = (5, 10, 60)
 
 
 def read_source(path):
-    """Accept either the public frozen report or a completed local query run."""
+    """接受公开的固定报告，或本地已完成的查询对比结果。"""
     if path.is_dir():
         return read_jsonl(path / 'per_sample.jsonl')
     return json.loads(path.read_text())['cases']['retrieval']
@@ -58,7 +58,7 @@ def tune(rows, assignments):
         correct = sum(hit(row, [cid for cid, _ in reciprocal_rank_fusion(
             [row['rankings']['dense'], row['rankings']['bm25_en']], k=k)]) for row in development)
         trials.append({'rrf_k': k, 'hits_at_5': correct, 'queries': len(development)})
-    # Prefer the smaller departure from the old constant if development scores tie.
+    # 开发集分数相同时，选最接近原常量的参数。
     best = max(trials, key=lambda trial: (trial['hits_at_5'], trial['rrf_k']))
     return {'selected_rrf_k': best['rrf_k'], 'trials': trials,
             'selection_metric': 'development Recall@5; validation labels excluded from parameter selection'}
@@ -149,8 +149,8 @@ def main():
             candidates = {'dense': dense, 'dense_40': dense_wide, 'legacy_hybrid': old,
                           'fusion_only': new[:20], 'hybrid': new}
             union = {item['chunk_id']: item for items in candidates.values() for item in items}
-            # Cross-encoder scores depend on the query/passage pair, not RRF rank.
-            # Score each pair once, then rank each actual candidate set separately.
+            # 交叉编码器分数只取决于查询和段落，与 RRF 排名无关。
+            # 每对查询和段落只打分一次，再分别对各候选集合排序。
             scores = dict(rerank(q, [(cid, item['text']) for cid, item in union.items()], len(union),
                                  model_name=config.reranker_model, device=config.device, cache_dir=config.cache_dir))
             rankings = {}

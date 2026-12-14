@@ -88,7 +88,7 @@ export function profileEditor({api, el, action, changed}) {
   };
 }
 
-// Resolve the paused reader position against the same Unicode offsets used by notes and citations.
+// 将阅读停留位置映射到笔记和引用共用的 Unicode 偏移量。
 export function readingHints({api, el, locate}) {
   const box = $('research-link'), content = $('reader-content');
   let paper, profile, timer, generation = 0, shown = '', pending = false;

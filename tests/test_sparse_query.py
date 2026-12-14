@@ -108,7 +108,7 @@ def test_pipeline_passes_nlu_english_query_without_changing_answer_query():
     class Searcher(FakeSearcher):
         def candidates(self, query, *, mode, filters, sparse_query=None):
             seen.append((query, sparse_query))
-            # Use the standard pipeline fixture's identities for citation validation.
+            # 使用标准问答测试数据的标识符校验引用。
             from tests.support import EVIDENCE
             return [EVIDENCE]
 

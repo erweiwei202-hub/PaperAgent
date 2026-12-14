@@ -1,4 +1,4 @@
-"""Versioned BM25 indexing with mixed Chinese/English tokenization."""
+"""带有版本控制的 BM25 索引，支持中英文混合分词。"""
 from __future__ import annotations
 
 import pickle

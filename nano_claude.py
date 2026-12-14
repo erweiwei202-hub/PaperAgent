@@ -1,38 +1,38 @@
 #!/usr/bin/env python3
 """
-Nano Research Agent — evidence-grounded paper QA built on nano-cc.
+Nano Research Agent 是基于 nano-cc 的论文问答代理，支持用原文证据回答。
 
-Usage:
-  python nano_claude.py [options] [prompt]
+用法：
+  python nano_claude.py [选项] [提示词]
 
-Options:
-  -p, --print          Non-interactive: run prompt and exit (also --print-output)
-  -m, --model MODEL    Override model
-  --online             Enable arXiv literature search
-  --data-dir DIR       Choose the local workspace for your personal profile (default .paperagent)
-  --accept-all         Never ask permission (dangerous)
-  --verbose            Show thinking + token counts
-  --coding             Use the inherited coding-agent loop instead of research mode
-  --version            Print version and exit
+选项：
+  -p, --print          非交互运行，回答后退出（亦可用 --print-output）
+  -m, --model MODEL    覆盖默认模型
+  --online             启用 arXiv 文献检索
+  --data-dir DIR       指定保存个人档案的本地工作区（默认 .paperagent）
+  --accept-all         跳过权限确认，自动批准操作
+  --verbose            显示思考过程与 Token 用量
+  --coding             使用原有编程代理模式
+  --version            显示版本并退出
 
-Slash commands in REPL:
-  /help       Show this help
-  /clear      Clear conversation
-  /model [m]  Show or set model
-  /config     Show config / set key=value
-  /save [f]   Save session to file
-  /load [f]   Load session from file
-  /history    Print conversation history
-  /context    Show context window usage
-  /trace [id] [--full] Show stage summary or complete trace
-  /corpus     Show corpus and index status
-  /memory [mode] Show this session's research memory or set off/on/compressed
-  /cost       Show API cost this session
-  /verbose    Toggle verbose mode
-  /thinking   Toggle extended thinking
-  /permissions [mode]  Set permission mode
-  /cwd [path] Show or change working directory
-  /exit /quit Exit
+交互命令：
+  /help       查看帮助
+  /clear      清空对话
+  /model [m]  查看或设置模型
+  /config     查看配置或用 key=value 修改配置
+  /save [f]   将会话保存到文件
+  /load [f]   从文件加载会话
+  /history    显示对话历史
+  /context    显示上下文窗口使用情况
+  /trace [id] [--full] 查看阶段摘要或完整追踪
+  /corpus     查看语料和索引状态
+  /memory [mode] 查看研究记忆，或设为 off、on、compressed
+  /cost       查看本次会话的 API 开销
+  /verbose    切换详细输出
+  /thinking   切换深度思考
+  /permissions [mode] 设置权限模式
+  /cwd [path] 查看或更改工作目录
+  /exit /quit 退出
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ from typing import Any
 
 from research_cli import cmd_corpus, cmd_memory, cmd_trace
 
-# ── Optional rich for markdown rendering ──────────────────────────────────
+# ── 可选的 Rich Markdown 渲染 ─────────────────────────────────────────────
 try:
     from rich.console import Console
     from rich.markdown import Markdown
@@ -62,7 +62,7 @@ except ImportError:
 
 VERSION = "1.0.0"
 
-# ── ANSI helpers (used even with rich for non-markdown output) ─────────────
+# ── ANSI 输出辅助函数，启用 Rich 时也用于普通文本 ───────────────────────────
 C = {
     "cyan":    "\033[36m",
     "green":   "\033[32m",
@@ -85,7 +85,7 @@ def err(msg: str):    print(clr(f"Error: {msg}", "red"), file=sys.stderr)
 
 
 def render_diff(text: str):
-    """Print diff text with ANSI colors: red for removals, green for additions."""
+    """使用 ANSI 颜色显示差异，红色表示删除，绿色表示新增。"""
     for line in text.splitlines():
         if line.startswith(("+++", "---")):
             print(C["bold"] + line + C["reset"])
@@ -99,16 +99,16 @@ def render_diff(text: str):
             print(line)
 
 def _has_diff(text: str) -> bool:
-    """Check if text contains a unified diff."""
+    """检查文本是否包含统一差异格式的内容。"""
     return "--- a/" in text and "+++ b/" in text
 
 
-# ── Conversation rendering ─────────────────────────────────────────────────
+# ── 对话渲染 ─────────────────────────────────────────────────────────────
 
-_accumulated_text: list[str] = []   # buffer text during streaming
+_accumulated_text: list[str] = []   # 缓冲流式输出的文本。
 
 def stream_text(chunk: str):
-    """Called for each streamed text chunk."""
+    """收到每个流式文本片段时调用。"""
     print(chunk, end="", flush=True)
     _accumulated_text.append(chunk)
 
@@ -117,21 +117,21 @@ def stream_thinking(chunk: str, verbose: bool):
         print(clr(chunk, "dim"), end="", flush=True)
 
 def flush_response():
-    """After streaming, optionally re-render as markdown."""
+    """流式输出结束后，按需重新渲染 Markdown。"""
     full = "".join(_accumulated_text)
     _accumulated_text.clear()
     if _RICH and full.strip():
-        # Re-print with markdown rendering
-        print("\r", end="")      # go to line start to overwrite last newline
-        # only re-render if there's actual markdown (contains # * ` _ etc.)
+        # 重新输出渲染后的 Markdown。
+        print("\r", end="")      # 移到行首以覆盖流式输出的最后一次换行。
+        # 仅在文本包含 Markdown 标记时重新渲染。
         if any(c in full for c in ("#", "*", "`", "_", "[")):
-            print()   # newline after streaming
+            print()   # 结束流式输出后换行。
             console.print(Markdown(full))
             return
-    print()  # ensure newline after stream
+    print()  # 确保流式输出结束后换行。
 
 def print_tool_start(name: str, inputs: dict, verbose: bool):
-    """Show tool invocation."""
+    """显示工具调用信息。"""
     desc = _tool_desc(name, inputs)
     print(clr(f"\n  ⚙  {desc}", "dim", "cyan"), flush=True)
     if verbose:
@@ -143,7 +143,7 @@ def print_tool_end(name: str, result: str, verbose: bool):
     summary = f"→ {lines} lines ({size} chars)"
     if not result.startswith("Error") and not result.startswith("Denied"):
         print(clr(f"  ✓ {summary}", "dim", "green"), flush=True)
-        # Render diff for Edit/Write results
+        # 为 Edit 或 Write 的结果显示文件差异。
         if name in ("Edit", "Write") and _has_diff(result):
             parts = result.split("\n\n", 1)
             if len(parts) == 2:
@@ -167,7 +167,7 @@ def _tool_desc(name: str, inputs: dict) -> str:
     return f"{name}({list(inputs.values())[:1]})"
 
 
-# ── Permission prompt ──────────────────────────────────────────────────────
+# ── 权限提示 ─────────────────────────────────────────────────────────────
 
 def ask_permission_interactive(desc: str, config: dict) -> bool:
     try:
@@ -183,7 +183,7 @@ def ask_permission_interactive(desc: str, config: dict) -> bool:
         return False
 
 
-# ── Slash commands ─────────────────────────────────────────────────────────
+# ── 斜杠命令 ─────────────────────────────────────────────────────────────
 
 def cmd_help(_args: str, _state, _config) -> bool:
     print(__doc__)
@@ -216,7 +216,7 @@ def cmd_model(args: str, _state, config) -> bool:
         info("  e.g. /model ollama/qwen2.5-coder")
         info("  e.g. /model kimi:moonshot-v1-32k")
     else:
-        # Accept both "ollama/model" and "ollama:model" syntax
+        # 同时接受 ollama/model 和 ollama:model 两种写法。
         m = args.strip().replace(":", "/", 1)
         config["model"] = m
         pname = detect_provider(m)
@@ -240,7 +240,7 @@ def cmd_config(args: str, _state, config) -> bool:
         key, _, raw_value = args.partition("=")
         key = key.strip()
         value: Any = raw_value.strip()
-        # Type coercion
+        # 将文本转换为配置项所需的类型。
         if value.lower() in ("true", "false"):
             value = value.lower() == "true"
         elif value.isdigit():
@@ -286,7 +286,7 @@ def cmd_save(args: str, state, _config) -> bool:
 def cmd_load(args: str, state, _config) -> bool:
     from config import SESSIONS_DIR
     if not args.strip():
-        # List available sessions
+        # 列出可用的会话。
         sessions = sorted(SESSIONS_DIR.glob("*.json"))
         if not sessions:
             info("No saved sessions found.")
@@ -352,7 +352,7 @@ def cmd_history(_args: str, state, _config) -> bool:
     return True
 
 def cmd_context(_args: str, state, config) -> bool:
-    # Rough token estimate: 4 chars ≈ 1 token
+    # 粗略估算：约 4 个字符对应 1 个 Token。
     msg_chars = sum(
         len(str(m.get("content", ""))) for m in state.messages
     )
@@ -440,7 +440,7 @@ COMMANDS = {
 
 
 def handle_slash(line: str, state, config) -> bool:
-    """Handle /command [args]. Returns True if handled."""
+    """处理 `/command [args]`，返回是否识别并处理了命令。"""
     if not line.startswith("/"):
         return False
     parts = line[1:].split(None, 1)
@@ -456,7 +456,7 @@ def handle_slash(line: str, state, config) -> bool:
     return True
 
 
-# ── Input history setup ────────────────────────────────────────────────────
+# ── 配置输入历史 ─────────────────────────────────────────────────────────
 
 def setup_readline(history_file: Path):
     history_file.parent.mkdir(parents=True, exist_ok=True)
@@ -467,7 +467,7 @@ def setup_readline(history_file: Path):
     readline.set_history_length(1000)
     atexit.register(readline.write_history_file, str(history_file))
 
-    # Tab-complete slash commands
+    # 按 Tab 补全斜杠命令。
     commands = [f"/{c}" for c in COMMANDS]
     def completer(text: str, state: int):
         matches = [c for c in commands if c.startswith(text)]
@@ -476,7 +476,7 @@ def setup_readline(history_file: Path):
     readline.parse_and_bind("tab: complete")
 
 
-# ── Main REPL ──────────────────────────────────────────────────────────────
+# ── 交互式会话入口 ───────────────────────────────────────────────────────
 
 def repl(
     config: dict,
@@ -487,7 +487,7 @@ def repl(
     profile_store=None,
 ):
     if config.get("research_mode", True) and not config.get("verbose"):
-        # The model libraries read these settings when first imported.
+        # 模型依赖库在首次导入时读取这些设置。
         os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
         os.environ.setdefault("HF_HUB_VERBOSITY", "error")
     from agent import (
@@ -521,7 +521,7 @@ def repl(
     if research_mode:
         research_pipeline = make_research_pipeline()
 
-    # Banner
+    # 打印启动信息。
     if not initial_prompt:
         from providers import detect_provider
         model    = config["model"]
@@ -559,7 +559,7 @@ def repl(
             print(clr("╰──────────────────────────────────────────────", "dim"))
             print()
             return
-        # Rebuild system prompt each turn (picks up cwd changes, etc.)
+        # 每轮重新构造系统提示，以反映工作目录等变化。
         system_prompt = build_system_prompt()
 
         print(clr("\n╭─ Claude ", "dim") + clr("●", "green") + clr(" ─────────────────────────", "dim"))
@@ -587,7 +587,7 @@ def repl(
 
             elif isinstance(event, ToolEnd):
                 print_tool_end(event.name, event.result, verbose)
-                # Print prefix for next text
+                # 为下一段文本打印前缀。
                 print(clr("│ ", "dim"), end="", flush=True)
 
             elif isinstance(event, TurnDone) and verbose:
@@ -600,7 +600,7 @@ def repl(
         print(clr("╰──────────────────────────────────────────────", "dim"))
         print()
 
-    # ── Main loop ──
+    # ── 交互循环 ──
     if initial_prompt:
         try:
             run_query(initial_prompt)
@@ -611,7 +611,7 @@ def repl(
     while True:
         try:
             cwd_short = Path.cwd().name
-            # Readline/libedit uses the prompt width to redraw recalled input.
+            # readline 和 libedit 根据提示符宽度重绘从历史中调出的输入。
             print()
             user_input = input(f"[{cwd_short}] > ").strip()
         except (EOFError, KeyboardInterrupt):
@@ -628,10 +628,10 @@ def repl(
             run_query(user_input)
         except KeyboardInterrupt:
             print(clr("\n  (interrupted)", "yellow"))
-            # Keep conversation history up to the interruption
+            # 保留中断之前的对话历史。
 
 
-# ── Entry point ────────────────────────────────────────────────────────────
+# ── 命令行入口 ───────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(
@@ -672,7 +672,7 @@ def main():
 
     config = load_config()
 
-    # Apply CLI overrides first (so key check uses the right provider)
+    # 先应用命令行覆盖项，再检查当前提供方的密钥。
     config["research_mode"] = not args.coding
     config["online_enabled"] = args.online
     if args.model:
@@ -684,12 +684,12 @@ def main():
     if args.thinking:
         config["thinking"] = True
 
-    # Check API key for active provider (warn only, don't block local providers)
+    # 缺少当前提供方的 API 密钥时仅提示，本地提供方仍可使用。
     if not has_api_key(config):
         pname = detect_provider(config["model"])
         prov  = PROVIDERS.get(pname, {})
         env   = prov.get("api_key_env", "")
-        if env:   # local providers like ollama have no env key requirement
+        if env:   # Ollama 等本地提供方无需设置密钥环境变量。
             warn(f"No API key found for provider '{pname}'. "
                  f"Set {env} or run: /config {pname}_api_key=YOUR_KEY")
 

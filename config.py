@@ -1,4 +1,4 @@
-"""Configuration management for nano claude (multi-provider)."""
+"""管理 nano claude 的多提供方配置。"""
 import json
 import os
 import warnings
@@ -14,12 +14,12 @@ SESSIONS_DIR = CONFIG_DIR  / "sessions"
 DEFAULTS = {
     "model":            "claude-opus-4-6",
     "max_tokens":       8192,
-    "permission_mode":  "auto",   # auto | accept-all | manual
+    "permission_mode":  "auto",   # 权限模式可选 auto、accept-all 或 manual。
     "verbose":          False,
     "thinking":         False,
     "thinking_budget":  10000,
-    "custom_base_url":  "",       # for "custom" provider
-    # Per-provider API keys (optional; env vars take priority)
+    "custom_base_url":  "",       # 供 custom 提供方使用。
+    # 各提供方的 API 密钥均可选。读取顺序见 get_api_key。
     # "anthropic_api_key": "sk-ant-..."
     # "openai_api_key":    "sk-..."
     # "gemini_api_key":    "..."
@@ -31,7 +31,7 @@ DEFAULTS = {
 
 
 def load_config() -> dict:
-    # Reading configuration must also work in read-only environments and offline evaluation.
+    # 读取配置需要兼容只读环境和离线评测。
     load_local_env()
     cfg = dict(DEFAULTS)
     if CONFIG_FILE.exists():
@@ -39,10 +39,10 @@ def load_config() -> dict:
             cfg.update(json.loads(CONFIG_FILE.read_text()))
         except (OSError, ValueError, TypeError):
             warnings.warn("Cannot read configuration; using defaults.", RuntimeWarning, stacklevel=2)
-    # Backward-compat: legacy single api_key → anthropic_api_key
+    # 将旧版通用 api_key 迁移为 anthropic_api_key，兼容已有配置。
     if cfg.get("api_key") and not cfg.get("anthropic_api_key"):
         cfg["anthropic_api_key"] = cfg.pop("api_key")
-    # Also accept ANTHROPIC_API_KEY env for backward-compat
+    # 继续兼容 ANTHROPIC_API_KEY 环境变量。
     if not cfg.get("anthropic_api_key"):
         cfg["anthropic_api_key"] = os.environ.get("ANTHROPIC_API_KEY", "")
     return cfg
@@ -60,7 +60,7 @@ def current_provider(cfg: dict) -> str:
 
 
 def has_api_key(cfg: dict) -> bool:
-    """Check whether the active provider has an API key configured."""
+    """检查当前模型提供方是否已配置 API 密钥。"""
     from providers import get_api_key
     pname = current_provider(cfg)
     key = get_api_key(pname, cfg)

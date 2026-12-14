@@ -1,11 +1,11 @@
-"""Extract normalized text from single- and double-column research PDFs."""
+"""从单栏或双栏论文 PDF 中提取并规范化文本。"""
 
 import unicodedata
 from pathlib import Path
 
 
 def _classify_block(block: tuple, mid_x: float, tolerance: float = 5.0) -> str:
-    """Classify a text block as left-column, right-column, or full-width."""
+    """判断文本块属于左栏、右栏还是通栏。"""
     x0, x1 = block[0], block[2]
     if x1 <= mid_x + tolerance:
         return "left"
@@ -15,7 +15,7 @@ def _classify_block(block: tuple, mid_x: float, tolerance: float = 5.0) -> str:
 
 
 def ordered_text_blocks(page):
-    """Read each column top-to-bottom, separated by full-width headings."""
+    """以通栏标题为分界，按从上到下的顺序读取各栏。"""
     mid_x = page.rect.width / 2
     text_blocks = sorted(
         (b for b in page.get_text("blocks") if b[6] == 0 and b[4].strip()),
@@ -35,7 +35,7 @@ def ordered_text_blocks(page):
     if current:
         bands.append(current)
 
-    # Reading left then right avoids interleaving sentences from parallel columns.
+    # 先读左栏再读右栏，避免交错拼接两栏中的句子。
     blocks = []
     for band in bands:
         for wanted in ("full", "left", "right"):
@@ -48,7 +48,7 @@ def _order_page_text(page) -> str:
 
 
 def extract_text_from_pdf(pdf_path: Path) -> str:
-    """Extract page text and normalize typographic ligatures such as ﬁ to fi."""
+    """提取页面文本，并将 ﬁ 等连字规范化为 fi 等普通字符。"""
     import pymupdf
 
     with pymupdf.open(pdf_path) as document:

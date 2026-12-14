@@ -1,4 +1,4 @@
-"""Search the complete indexed paper catalogue rather than top-ranked chunks."""
+"""在完整的已建索引论文目录中搜索，覆盖段落排名之外的论文。"""
 
 import json
 

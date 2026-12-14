@@ -229,7 +229,7 @@ function renderTurn(turn) {
     progress.append(current, el('ol', 'live-steps'));
     const answer = el('div', 'answer live-answer');
     answer.hidden = true;
-    // Announce step changes rather than re-reading the entire answer for every token.
+    // 只朗读步骤变更，避免每收到一个 Token 就重新朗读整段回答。
     answer.setAttribute('aria-live', 'off');
     article.append(acknowledgement, progress, answer);
   } else if (turn.status === 'error') {
@@ -304,6 +304,7 @@ function showLiveSnapshot(id, value) {
   answer.hidden = !value.answer_html;
   if (atBottom) conversation.scrollTop = conversation.scrollHeight;
 }
+// 为当前会话中尚未完成的任务订阅进度流，任务完成后重新加载已保存的回答。
 function syncStreams() {
   const jobs = turns.filter(pending);
   const ids = new Set(jobs.map(t => t.id));
@@ -414,6 +415,7 @@ function externalLink(href, text) {
   link.rel = 'noopener noreferrer';
   return link;
 }
+// 加载原文、笔记与阅读偏好，用请求编号避免旧响应覆盖后来打开的论文。
 async function openPaper(paper, pages = [], locations = [], paragraph = '', save = false) {
   const request = ++readerRequest;
   hints.close();
@@ -443,7 +445,7 @@ async function openPaper(paper, pages = [], locations = [], paragraph = '', save
   readerPages = documentData.pages;
   notes.display(items);
   const saved = items.flatMap(note => note.anchors.map(a => ({page: a.page, start: a.start, end: endOf(a)})));
-  // Prefer the exact quotation next to the clicked citation over other passages.
+  // 优先定位被点击的引用旁边那段逐字引文。
   const quotes = [...paragraph.matchAll(/[“「\"]([^”」\"]{20,})[”」\"]/g)].map(m => m[1]);
   const normalized = (text) => {
     let value = ''; const offsets = [];
@@ -465,8 +467,8 @@ async function openPaper(paper, pages = [], locations = [], paragraph = '', save
       if (value && start >= 0) quotedLocations.push({page: page.page, start: source.offsets[start], end: source.offsets[start + value.length - 1] + 1});
     }
   }
-  // Saving an answer must use the passages attached to that citation. A quoted
-  // phrase elsewhere in the paragraph can refer to a different paper.
+  // 保存回答时只使用绑定到这条引用的段落，
+  // 因为回答中的其他引文可能来自另一篇论文。
   if (!save && quotedLocations.length) locations = quotedLocations;
   $('reader-hint').textContent = locations.length ? '已高亮引用依据，点击页码定位。' : '全文阅读；选中文字可提问。';
   for (const page of documentData.pages) {

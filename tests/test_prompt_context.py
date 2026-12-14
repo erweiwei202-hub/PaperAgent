@@ -1,4 +1,4 @@
-"""Reduced stage inputs must retain attribution and older conversational facts."""
+"""验证裁剪后的阶段输入仍保留来源归属和较早的对话事实。"""
 
 from copy import deepcopy
 

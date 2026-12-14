@@ -1,4 +1,4 @@
-"""Tests for the Phase 3 TurnTrace, StageTrace, and Timer contract."""
+"""测试第三阶段的轮次追踪、阶段追踪和计时接口。"""
 from __future__ import annotations
 
 import json

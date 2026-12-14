@@ -1,4 +1,4 @@
-"""Reusable offline evidence, model responses and searchers for regression tests."""
+"""可复用于回归测试的离线证据、模型响应和检索替身。"""
 
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ from tool_registry import (
 
 @pytest.fixture(autouse=True)
 def _clean_registry():
-    """Isolate each test and restore the process-wide registry afterwards."""
+    """隔离各测试，并在测试结束后恢复进程级注册表。"""
     original_tools = get_all_tools()
     clear_registry()
     yield
@@ -25,7 +25,7 @@ def _clean_registry():
 
 
 def _make_echo_tool(name: str = "echo", read_only: bool = False) -> ToolDef:
-    """Helper to build a simple echo tool."""
+    """构造一个简单的回显工具供测试使用。"""
     schema = {
         "name": name,
         "description": f"Echo tool ({name})",
@@ -51,7 +51,7 @@ def _make_echo_tool(name: str = "echo", read_only: bool = False) -> ToolDef:
 
 
 # ------------------------------------------------------------------
-# register and get
+# 注册和查找工具。
 # ------------------------------------------------------------------
 
 def test_register_and_get():
@@ -67,7 +67,7 @@ def test_get_unknown_returns_none():
 
 
 # ------------------------------------------------------------------
-# get_all_tools
+# 列出所有已注册工具。
 # ------------------------------------------------------------------
 
 def test_get_all_tools_empty():
@@ -82,7 +82,7 @@ def test_get_all_tools():
 
 
 # ------------------------------------------------------------------
-# get_tool_schemas
+# 导出工具声明。
 # ------------------------------------------------------------------
 
 def test_get_tool_schemas():
@@ -116,7 +116,7 @@ def test_get_tool_schemas_none_returns_all_backward_compatible():
 
 
 # ------------------------------------------------------------------
-# execute_tool
+# 执行工具。
 # ------------------------------------------------------------------
 
 def test_execute_tool():
@@ -131,7 +131,7 @@ def test_execute_unknown_tool():
 
 
 # ------------------------------------------------------------------
-# output truncation
+# 截断工具输出。
 # ------------------------------------------------------------------
 
 def test_output_truncation():
@@ -148,10 +148,10 @@ def test_output_truncation():
     register_tool(tool)
 
     result = execute_tool("big", {}, config={}, max_output=40)
-    # first half = 20 chars, last quarter = 10 chars, marker in between
+    # 保留开头 20 个字符和末尾 10 个字符，中间插入省略标记。
     assert len(result) < 100
     assert "truncated" in result
-    # The kept portion: first 20 + last 10 should be present
+    # 检查开头和末尾的保留部分均在结果中。
     assert result.startswith("x" * 20)
     assert result.endswith("x" * 10)
 
@@ -163,7 +163,7 @@ def test_no_truncation_when_within_limit():
 
 
 # ------------------------------------------------------------------
-# duplicate register overwrites
+# 重复注册会覆盖同名工具。
 # ------------------------------------------------------------------
 
 def test_duplicate_register_overwrites():

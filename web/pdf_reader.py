@@ -1,4 +1,4 @@
-"""Original PDF page pixels with a selectable text layer in the same coordinates."""
+"""生成 PDF 原始页面图像和同坐标系下的可选中文本层。"""
 
 from corpus.pdf_text import ordered_text_blocks
 
@@ -29,7 +29,7 @@ def page_layout(page):
                     box = pymupdf.Rect(char['bbox']) * page.rotation_matrix
                     characters.append({'offset': offset, 'text': char['c'], 'box': list(box)})
                     offset += len(char['c'])
-            # Explicit newline preserves copy/selection order across PDF lines.
+            # 显式添加换行符，确保跨行选择或复制仍保持原文顺序。
             characters.append({'offset': offset, 'text': '\n', 'box': None})
             offset += 1
     characters.sort(key=lambda c: c['offset'])

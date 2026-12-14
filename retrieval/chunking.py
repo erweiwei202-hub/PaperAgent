@@ -1,4 +1,4 @@
-"""Configurable deterministic chunking used by the research pipeline."""
+"""按可配置的规则为论文问答流程确定性地分块。"""
 from __future__ import annotations
 
 import hashlib
@@ -49,6 +49,7 @@ def _window_text(text: str, chunk_size: int, overlap: int) -> Iterable[str]:
             break
 
 
+# 在章节边界内按滑动窗口或段落分块，保留段落所属章节供检索和引用使用。
 def split_into_chunks(
     lines: list[tuple[str, str]], chunk_size: int = 1000, overlap: int = 200,
     strategy: str = "sliding", min_chunk_chars: int = 0,
@@ -109,6 +110,7 @@ def split_into_chunks(
     return kept
 
 
+# 将论文标识、章节和文本纳入哈希，并在标识符中保留分块序号。
 def stable_chunk_id(paper_id: str, chunk_index: int, section: str, text: str) -> str:
     digest = hashlib.sha256(f"{paper_id}\x1f{section}\x1f{text}".encode()).hexdigest()[:12]
     return f"{paper_id}:{chunk_index:04d}:{digest}"
@@ -182,7 +184,7 @@ def build_chunks_from_source(source: Path, config: RetrievalConfig) -> tuple[lis
 
 def build_all_chunks(meta_path: Path, text_dir: Path, out_path: Path,
                      config: RetrievalConfig | None = None) -> list[dict]:
-    """Build original metadata/text layout; real abstracts are the text fallback."""
+    """整理原始论文元数据和文本布局，正文缺失时使用真实摘要。"""
     cfg = config or RetrievalConfig(corpus_dir=Path(out_path).parent)
     chunks: list[dict] = []
     seen: set[str] = set()

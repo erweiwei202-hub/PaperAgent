@@ -1,4 +1,4 @@
-"""Bounded API summarization with provenance, a separate audit and atomic replacement."""
+"""用有调用次数上限的 API 生成带来源的摘要，独立审核后原子替换记忆。"""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class SemanticMemoryCompressor:
-    """At most one proposal and one audit per turn; failure preserves the input memory."""
+    """每轮最多生成一次压缩建议并审核一次，失败时保留输入记忆。"""
 
     client: CompletionClient | None
     max_items: int = 16
@@ -36,8 +36,8 @@ class SemanticMemoryCompressor:
         inputs: list[dict[str, Any]] = []
         papers = {paper for item in facts for paper in item["source_paper_ids"]}
         related_summaries = [item for item in summaries if papers.intersection(item["source_paper_ids"])]
-        # Make progress on newly eligible facts first. Only revisit a summary
-        # when there is new history about its papers; unrelated summaries stay put.
+        # 优先压缩新达到条件的事实。仅当摘要涉及的论文有新增历史时才重审该摘要，
+        # 其余摘要继续保留。
         for category, items in (("fact", facts), ("summary", related_summaries)):
             for item in items:
                 candidate = {
@@ -50,12 +50,13 @@ class SemanticMemoryCompressor:
                     "source_paper_ids": item["source_paper_ids"],
                 }
                 if len(_json([*inputs, candidate])) > self.max_input_chars:
-                    continue  # Never truncate a claim to fit the model input.
+                    continue  # 仅选择能完整放入模型输入的主张。
                 inputs.append(candidate)
                 if len(inputs) == self.max_items:
                     return inputs
         return inputs
 
+    # 选取可压缩的历史，生成并审核摘要；任何校验失败时保留原记忆内容。
     def run(self, memory: ResearchMemory, *, turn_number: int | None = None) -> bool:
         before = memory.estimated_tokens()
         budget = memory.budget_status()
@@ -83,7 +84,7 @@ class SemanticMemoryCompressor:
         else:
             report["reason"] = "ready"
         if report["reason"] != "ready":
-            # Preserve the last attempt fingerprint across intervening skips.
+            # 跳过压缩的轮次继续保留上一次尝试的指纹。
             report["last_attempt"] = memory.last_semantic_compression.get(
                 "last_attempt", {}
             )
@@ -197,7 +198,7 @@ class SemanticMemoryCompressor:
             )
             audit = self._complete("MemoryCompressAudit", audit_prompt, report)
             self._validate_audit(audit, len(summaries), list(aliases))
-            # Atomic commit after provenance checks, size check AND semantic audit.
+            # 通过来源、大小和语义审核三项检查后再原子提交。
             memory.verified_facts = trial.verified_facts
             memory.summary = trial.summary
             memory.compressed = True
@@ -209,7 +210,7 @@ class SemanticMemoryCompressor:
                 tokens_saved=before - after,
                 summary_ids=[item["id"] for item in summaries],
             )
-        except Exception as exc:  # noqa: BLE001 - optional API work must preserve this turn's memory
+        except Exception as exc:  # noqa: BLE001 - 可选的 API 压缩失败时需保留本轮记忆
             report.update(status="failed", reason=f"{type(exc).__name__}: {exc}")
         finally:
             after_tokens = self._tokens()
@@ -235,7 +236,7 @@ class SemanticMemoryCompressor:
         raw = self.client.complete(stage, prompt)
         if not isinstance(raw, str) or len(raw) > 32000:
             raise ValueError("invalid or oversized model output")
-        # No repair loop: bad output is a safe failure, with a bounded API cost.
+        # 无效输出直接结束本轮压缩尝试，避免重复请求增加成本。
         value = json.loads(raw)
         if not isinstance(value, dict):
             raise TypeError("model output must be a JSON object")

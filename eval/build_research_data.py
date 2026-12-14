@@ -1,7 +1,7 @@
-"""Build source-checked questions and coherent dialogues for the frozen 20-paper corpus.
+"""为固定的 20 篇论文构建来源可核查的问题和连贯对话。
 
-Questions are model-assisted drafts, not human-reviewed gold labels. Every factual
-answer must include a verbatim support span from its selected source chunk.
+问题由模型辅助起草，尚未经过人工审阅。每个事实性答案须附上
+所选原文段落中的逐字证据。
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def question_bank(paper: dict, chunks: list[dict], output: Path) -> list[dict]:
     if path.exists():
         return json.loads(path.read_text())
     usable = [c for c in chunks if len(c["text"]) >= 650 and c["section"] != "Unknown"]
-    # Spread candidates over the main text; avoid generating five paraphrases of one sentence.
+    # 在正文各处选择候选段落，避免围绕一句话反复改写题目。
     candidates = [usable[int(i * (len(usable) - 1) / 19)] for i in range(20)]
     client = NativeProviderClient(
         {
@@ -96,8 +96,8 @@ def build_dialogues(bank: dict[str, list[dict]]) -> list[dict]:
     for i in range(30):
         qs = groups[i % 20]
         other = groups[(i + 1) % 20]
-        # Keep the declared intent counts while keeping follow-ups on the same paper.
-        # Explicit comparisons introduce the second paper before any ambiguous turn.
+        # 保持预设的意图数量，并让追问围绕同一篇论文。
+        # 显式比较先引入第二篇论文，再进入指代可能含糊的轮次。
         if i < 10:
             intents = ["new_search", "follow_up", "follow_up", "out_of_scope"]
         elif i < 20:
@@ -159,7 +159,7 @@ def build_dialogues(bank: dict[str, list[dict]]) -> list[dict]:
                     resolved_references=[q["title"]],
                     ground_truth_chunk_ids=q["ground_truth_chunk_ids"],
                 )
-                # Remove the paper's short/full name, retaining an unambiguous topic cue.
+                # 移除论文全名和简称，同时保留能唯一确定主题的提示。
                 short = q["title"].split(":")[0]
                 row["query"] = (
                     row["query"].replace(short, "该方法").replace(q["title"], "该论文")
@@ -209,7 +209,7 @@ def build_dialogues(bank: dict[str, list[dict]]) -> list[dict]:
             if not row["requires_rewrite"]:
                 row["standalone_query"] = row["query"]
             result.append(row)
-            # Reference history is only for isolated component tests. E2E uses actual outputs.
+            # 参考历史仅供组件独立测试使用，端到端评测使用各轮实际输出。
             history.extend(
                 [
                     {"role": "user", "content": row["query"]},

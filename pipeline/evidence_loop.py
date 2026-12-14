@@ -1,4 +1,4 @@
-"""Local evidence collection using nano-cc's provider-native tool loop."""
+"""通过 nano-cc 提供方原生的工具循环收集本地论文证据。"""
 from functools import partial
 
 from agent import AgentState, ToolEnd, ToolStart, run_research
@@ -65,6 +65,7 @@ class LocalEvidenceLoop:
             return set()
         return scope
 
+    # 在限定的工具调用次数内收集证据，最终只接受本轮工具返回过的段落。
     def run(self, nlu, context, prior_citations, trace, emit):
         query = nlu["standalone_query"]
         final_query = query

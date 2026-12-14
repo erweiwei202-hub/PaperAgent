@@ -1,4 +1,4 @@
-"""Reusable index build command for local research corpora."""
+"""供本地研究语料库复用的索引构建命令。"""
 from __future__ import annotations
 
 import argparse
@@ -25,6 +25,7 @@ def _portable_source(path: Path) -> str:
         return f"external:{resolved.name}"
 
 
+# 从源文件或内置语料构建分块，语料指纹匹配且索引可用时复用已有索引。
 def build_indexes(config: RetrievalConfig, *, source: Path | None = None,
                   force: bool = False) -> dict:
     if source is not None:
@@ -86,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         result = build_indexes(config, source=args.source, force=args.force)
-    except Exception as exc:  # noqa: BLE001 - CLI must turn dependency/model failures into JSON
+    except Exception as exc:  # noqa: BLE001 - 命令行需将依赖或模型故障写为 JSON
         print(json.dumps({"status": "error", "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
         return 1
     print(json.dumps({"status": "ok", **result}, ensure_ascii=False, indent=2, sort_keys=True))

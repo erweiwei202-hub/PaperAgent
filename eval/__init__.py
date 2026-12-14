@@ -1,1 +1,1 @@
-"""Corpus-grounded datasets, metrics, human review, and evaluation runners."""
+"""基于语料的评测数据集、指标、人工审阅和运行入口。"""

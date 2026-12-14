@@ -262,7 +262,7 @@ class TestResearchMemory:
         assert memory.comparison_targets == ["Paper One", "Paper Two"]
         assert memory.confirmed_papers == [{"paper_id": "p1", "title": "Paper One"}]
         assert memory.citations == ["c1"]
-        assert memory.verified_facts == []  # Citations alone are not audited claims.
+        assert memory.verified_facts == []  # 仅有引用不能构成经审核的主张。
         assert memory.compressed is False
 
     def test_history_and_prior_memory_are_valid_traceability_sources(self):
@@ -403,7 +403,7 @@ def test_grounding_rejects_unsupported_or_refusal_answers(audit):
     assert result['grounding_validation']['failure_type'] == 'evidence'
     assert result['citations'] == []
     assert '99%' not in result['answer']
-    assert len(client.calls) == 2  # A negative factual verdict is not retried.
+    assert len(client.calls) == 2  # 事实审核未通过时直接结束，无需重试。
 
 
 def test_grounding_detects_original_claim_without_a_citation():
@@ -456,7 +456,7 @@ def test_grounding_checks_current_claim_without_importing_unrelated_history(repa
         history=[{'role': 'assistant', 'content': previous}],
     )
     assert result['answer'] == answer
-    assert previous in client.calls[0][1]  # Generation still needs the earlier target.
+    assert previous in client.calls[0][1]  # 生成阶段仍需知道上文指代的对象。
     stage, audit_prompt = client.calls[-1]
     assert stage == 'Grounding'
     assert 'exactly five passages' not in audit_prompt

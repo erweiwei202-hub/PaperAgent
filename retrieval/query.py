@@ -1,4 +1,4 @@
-"""Contract for an English lexical query, independent of the semantic query."""
+"""定义独立于语义查询的英文关键词查询格式。"""
 from __future__ import annotations
 
 import re
@@ -17,7 +17,7 @@ SPARSE_QUERY_INSTRUCTION = (
 
 
 def english_sparse_query(query: str, value: object = None) -> str:
-    """Keep English input intact; require an explicit translation for Chinese input."""
+    """保留英文原查询，中文输入需显式提供英文翻译。"""
     if not CJK.search(query):
         return query
     if not isinstance(value, str) or not value.strip():
@@ -25,8 +25,8 @@ def english_sparse_query(query: str, value: object = None) -> str:
     translated = value.strip()
     if CJK.search(translated) or not TERMS.search(translated):
         raise ValueError('sparse_query_en must be English')
-    # Translation can inflect ordinary English words embedded in Chinese (token/tokens,
-    # model/models). Lexical equality is not a semantic validation of a translation.
+    # 中文里的英文词翻译后可能发生词形变化，例如 token 变为 tokens。
+    # 逐词一致无法检验译文的语义是否正确。
     names = {term.casefold() for term in TERMS.findall(query)
              if re.search(r"[A-Z]{2}|[a-z][A-Z]|[A-Za-z]-[A-Za-z]", term)}
     translated_terms = {term.casefold() for term in TERMS.findall(translated)}
